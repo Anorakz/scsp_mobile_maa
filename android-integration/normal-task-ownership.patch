@@ -1,0 +1,62 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt b/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt
+@@ -11,6 +11,7 @@
+ import com.aliothmoon.maafw.i18n.UiText
+ import com.aliothmoon.maafw.i18n.uiTextFromFramework
+ import com.aliothmoon.maafw.i18n.uiTextOf
++import com.aliothmoon.maafw.livetool.ManualLiveState
+ import com.aliothmoon.maafw.privileged.DISPLAY_CALL_TIMEOUT_MS
+ import com.aliothmoon.maafw.privileged.LogcatServiceManager
+ import com.aliothmoon.maafw.privileged.PrivilegedServicePort
+@@ -43,6 +44,7 @@
+ import kotlinx.coroutines.flow.update
+ import kotlinx.coroutines.flow.updateAndGet
+ import kotlinx.coroutines.withContext
++import kotlinx.coroutines.withTimeoutOrNull
+ import timber.log.Timber
+ import java.io.File
+ 
+@@ -429,6 +431,17 @@
+         runCatching { service.setTextInputSink(textInputSink()) }
+             .onFailure { Timber.w(it, "setTextInputSink failed") }
+         val mode = runMode()
++        // An explicitly started queue takes ownership of the capture after Live releases it.
++        if (ManualLiveState.active(service.bounded("manualLiveStatus") { it.manualLiveStatus() })) {
++            service.stopManualLive()
++            val released = withTimeoutOrNull(3_000L) {
++                while (ManualLiveState.active(service.bounded("manualLiveStatus") { it.manualLiveStatus() })) {
++                    delay(75)
++                }
++                true
++            }
++            if (released != true) return uiTextOf(R.string.msg_reject_switch_display_mode, mode)
++        }
+         if (!service.bounded("setVirtualDisplayMode") { it.setVirtualDisplayMode(mode.displayMode) }) {
+             return uiTextOf(R.string.msg_reject_switch_display_mode, mode)
+         }
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
+@@ -296,15 +296,14 @@
+                     return@forEachIndexed
+                 }
+                 val status = lib.MaaTaskerWait(currentTasker, taskId)
+-                val success = status == MaaStatus.SUCCEEDED
+-                if (!success) anyFailed = true
+-                // PostStop 一发，在跑的任务就带着失败从 Wait 返回：外壳叫停的不算任务自己失败。
+-                // 只认外壳的 stop，pipeline 经 agent 自己 PostStop 的照旧算失败
+-                val stopped = !success && isStopRequested()
++                // The custom action can return after the native wait has unblocked.
++                // Report a requested cancellation even if that wait returned success.
++                val stopped = isStopRequested()
++                val success = !stopped && status == MaaStatus.SUCCEEDED
++                if (!success && !stopped) anyFailed = true
+                 notify { onTaskFinished(task.taskName, success, statusText(status), stopped) }
+ 
+-                // Stop 之后 Tasker 会把剩余任务直接判失败，这里提前收尾避免刷一串假失败
+-                if (lib.MaaTaskerStopping(currentTasker).toInt() != 0) {
++                if (stopped || lib.MaaTaskerStopping(currentTasker).toInt() != 0) {
+                     cancelled = true
+                 }
+             }

@@ -1,0 +1,233 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/MainActivity.kt b/app/src/main/java/com/aliothmoon/maafw/MainActivity.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/MainActivity.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/MainActivity.kt
+@@ -25,6 +25,13 @@
+ import com.aliothmoon.maafw.ui.pip.PipHost
+ import com.aliothmoon.maafw.ui.pip.PipRequest
+ import org.koin.android.ext.android.inject
++import androidx.lifecycle.Lifecycle
++import androidx.lifecycle.lifecycleScope
++import androidx.lifecycle.repeatOnLifecycle
++import com.aliothmoon.maafw.privileged.PrivilegedServicePort
++import com.aliothmoon.maafw.privileged.PrivilegedServiceState
++import kotlinx.coroutines.launch
++import timber.log.Timber
+ 
+ class MainActivity : AppCompatActivity(), PipHost {
+ 
+@@ -44,6 +51,20 @@
+         AppLocales.backupFromAndroidx()
+         AppLocales.syncApplicationResources(this)
+ 
++        // Refresh on each foreground entry and reconnect without initiating a permission request.
++        val port: PrivilegedServicePort by inject()
++        lifecycleScope.launch {
++            repeatOnLifecycle(Lifecycle.State.STARTED) {
++                launch(MaaDispatchers.IO) {
++                    port.serviceState.collect { state ->
++                        if (state == PrivilegedServiceState.Connected) {
++                            runCatching { port.serviceOrNull()?.refreshDisplaySize() }
++                                .onFailure { Timber.w(it, "Could not refresh display backup") }
++                        }
++                    }
++                }
++            }
++        }
+         setContent {
+             val uiScale by appSettings.uiScale.collectAsStateWithLifecycle()
+             CompositionLocalProvider(LocalIsInPip provides isInPip) {
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
+@@ -191,7 +191,10 @@
+         appPid.set(pid)
+     }
+ 
++    override fun refreshDisplaySize() = ScreenManager.refresh()
++
+     override fun setup(piRoot: String?, logDir: String?, isDebug: Boolean): Boolean {
++        ScreenManager.refresh()
+         if (piRoot.isNullOrBlank() || !File(piRoot).isDirectory) {
+             // 属主与挂载点能分清是 root 建坏的目录，还是存储栈不让 shell 进 Android/data
+             val diagnosis = piRoot?.takeIf { it.isNotBlank() }?.let { PathDiagnosis.diagnose(File(it)) } ?: "no path"
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/ScreenManager.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/ScreenManager.kt
+index 074c1e3..ec7b1cc 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/ScreenManager.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/ScreenManager.kt
+@@ -1,52 +1,107 @@
+ package com.aliothmoon.maafw.remote.internal
+ 
++import android.util.AtomicFile
+ import android.view.Display
+-import com.aliothmoon.maafw.constant.ShellDirs
++import com.aliothmoon.maafw.BuildConfig
+ import com.aliothmoon.maafw.third.Ln
+ import com.aliothmoon.maafw.third.wrappers.ServiceManager
++import org.json.JSONObject
++import java.io.File
+ 
++/** Shared by the normal reset action and the privileged service exit handler. */
+ object ScreenManager {
+-    private const val TAG = "ScreenManager"
+-    private val _flag = ShellDirs.SCREEN_FLAG
+-
+-    var flag: Boolean
+-        get() = runCatching { _flag.exists() }.onFailure {
+-            Ln.e("$TAG: Failed to check if alive flag file exists: ${it.message}")
+-            Ln.e(it.stackTraceToString())
+-        }.getOrDefault(false)
+-        set(value) {
+-            runCatching {
+-                if (value) {
+-                    _flag.parentFile?.mkdirs()
+-                    _flag.createNewFile()
+-                } else {
+-                    _flag.delete()
+-                }
+-            }.onFailure {
+-                Ln.e("$TAG: Failed to set alive flag file: ${it.message}")
+-                Ln.e(it.stackTraceToString())
+-            }
++    private const val ID = Display.DEFAULT_DISPLAY
++    private val storage = AtomicFile(File("/data/local/tmp/maa_screen_size_${BuildConfig.APPLICATION_ID}.json"))
++    private val wm get() = ServiceManager.getWindowManager()
++
++    private data class Size(val width: Int, val height: Int) {
++        init { require(width > 0 && height > 0) }
++        fun json() = JSONObject().put("width", width).put("height", height)
++    }
++
++    private data class Backup(val initial: Size, val previous: Size, val temporary: Size? = null)
++
++    private fun size(initial: Boolean = false) =
++        wm.readDisplaySize(ID, initial).let { Size(it.x, it.y) }
++
++    private fun read(): Backup? {
++        val json = try {
++            JSONObject(storage.readFully().decodeToString())
++        } catch (missing: java.io.FileNotFoundException) {
++            if (storage.baseFile.exists()) throw missing
++            return null
++        }
++        fun field(key: String) = json.getJSONObject(key).let { Size(it.getInt("width"), it.getInt("height")) }
++        return Backup(field("initial"), field("previous"), if (json.has("temporary")) field("temporary") else null)
++    }
++
++    private fun save(value: Backup) {
++        val json = JSONObject().put("initial", value.initial.json()).put("previous", value.previous.json())
++        value.temporary?.let { json.put("temporary", it.json()) }
++        val stream = storage.startWrite()
++        try {
++            stream.write(json.toString().encodeToByteArray())
++            storage.finishWrite(stream)
++        } catch (failure: Throwable) {
++            storage.failWrite(stream)
++            throw failure
+         }
++        // Never change system settings if the recovery record cannot be read back.
++        check(read() == value) { "Display backup verification failed" }
++    }
++
++    private fun snapshot(): Backup {
++        val initial = size(true)
++        val current = size()
++        val old = read()
++        // Activity recreation, a second tap and relaunch must not save our own override.
++        if (old != null && old.initial == initial && old.temporary == current) return old
++        val next = Backup(initial, current)
++        if (old != next) save(next)
++        return next
++    }
+ 
++    @Synchronized
++    fun refresh() {
++        runCatching { snapshot() }.onFailure { Ln.w("Display snapshot unavailable: $it") }
++    }
++
++    @Synchronized
+     fun setForcedDisplaySize(width: Int, height: Int): Boolean {
+-        flag = true
+-        return ServiceManager.getWindowManager()
+-            .setForcedDisplaySize(Display.DEFAULT_DISPLAY, width, height)
++        val backup = snapshot()
++        val requested = Size(width, height)
++        if (size() == requested) return true
++        save(backup.copy(temporary = requested))
++        val applied = wm.setForcedDisplaySize(ID, width, height)
++        val actual = size()
++        if (actual == backup.previous) save(backup.copy(temporary = null))
++        else if (actual != requested) save(backup.copy(temporary = actual))
++        return applied && actual == requested
+     }
+ 
++    @Synchronized
+     fun clearForcedDisplaySize(): Boolean {
+-        flag = false
+-        return ServiceManager.getWindowManager().clearForcedDisplaySize(Display.DEFAULT_DISPLAY)
++        val backup = read() ?: return false
++        if (size(true) != backup.initial) return false
++        val current = size()
++        val target = backup.previous
++        if (current != target) {
++            // A later external change belongs to the user. Do not override it on exit.
++            if (current != backup.temporary) return false
++            val restored = if (target == backup.initial) wm.clearForcedDisplaySize(ID)
++                else wm.setForcedDisplaySize(ID, target.width, target.height)
++            if (!restored || size() != target) return false
++        }
++        if (backup.temporary != null) save(backup.copy(temporary = null))
++        return true
+     }
+ 
++    @Synchronized
+     fun destroy() {
+-        if (flag) {
+-            Ln.i("$TAG: Emergency recovering display size...")
+-            runCatching {
+-                clearForcedDisplaySize()
+-            }.onFailure {
+-                Ln.e("$TAG: Failed to clear forced display size: ${it.message}")
++        runCatching {
++            if (read()?.temporary != null && !clearForcedDisplaySize()) {
++                Ln.w("Display changed externally or restore failed. Keeping backup.")
+             }
+-        }
++        }.onFailure { Ln.w("Display restore failed: $it") }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/app/src/main/java/com/aliothmoon/maafw/third/wrappers/WindowManager.java b/app/src/main/java/com/aliothmoon/maafw/third/wrappers/WindowManager.java
+--- a/app/src/main/java/com/aliothmoon/maafw/third/wrappers/WindowManager.java
++++ b/app/src/main/java/com/aliothmoon/maafw/third/wrappers/WindowManager.java
+@@ -179,6 +179,15 @@
+         }
+     }
+ 
++
++    // WindowManager reports both sizes in the natural orientation, independent of rotation.
++    public android.graphics.Point readDisplaySize(int displayId, boolean initial) throws ReflectiveOperationException {
++        android.graphics.Point result = new android.graphics.Point();
++        String name = initial ? "getInitialDisplaySize" : "getBaseDisplaySize";
++        manager.getClass().getMethod(name, int.class, android.graphics.Point.class)
++                .invoke(manager, displayId, result);
++        return result;
++    }
+ 
+     public boolean setForcedDisplaySize(int displayId, int width, int height) {
+         try {
+diff --git a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
+--- a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
++++ b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
+@@ -56,7 +56,10 @@
+      */
+     boolean setForcedDisplaySize(int width, int height) = 18;
+ 
+-    /** 撤掉 setForcedDisplaySize，主屏回到出厂分辨率 */
++    /** Save current main display dimensions unless a temporary size is in effect. */
++    void refreshDisplaySize() = 99;
++
++    /** Restore the previous main display dimensions. */
+     boolean clearForcedDisplaySize() = 19;
+ 
+     // ── 预览 ──

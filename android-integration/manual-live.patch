@@ -1,0 +1,390 @@
+diff --git a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
+index ccdc7cf..661319e 100644
+--- a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
++++ b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
+@@ -214,4 +214,8 @@ interface RemoteService {
+      * 超级岛的云端鉴权断网即放行，运行通知选「超级岛」时在进度通知期间断开它
+      */
+     boolean setPackageNetworkingEnabled(String packageName, boolean enabled) = 84;
++
++    int startManualLive() = 94;
++    int manualLiveStatus() = 95;
++    oneway void stopManualLive() = 96;
+ }
+diff --git a/app/src/main/java/com/aliothmoon/maafw/bridge/InputControlUtils.java b/app/src/main/java/com/aliothmoon/maafw/bridge/InputControlUtils.java
+index 5d270fb..8fbdbeb 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/bridge/InputControlUtils.java
++++ b/app/src/main/java/com/aliothmoon/maafw/bridge/InputControlUtils.java
+@@ -193,7 +193,7 @@ public final class InputControlUtils {
+         slots = Collections.emptyList();
+     }
+ 
+-    private static TouchResult injectStep(TouchPointerSequence.Step step, int displayId) {
++    private static TouchResult injectStep(TouchPointerSequence.Step step, int displayId, int downMode) {
+         if (step.getCancelFirst()) {
+             cancelGesture(displayId);
+         }
+@@ -212,13 +212,11 @@ public final class InputControlUtils {
+                 ? Collections.<TouchPointerSequence.Pointer>emptyList()
+                 : masked == TouchPointerSequence.ACTION_POINTER_UP ? without(pointers, index) : pointers;
+ 
+-        // DOWN 必须 WAIT_FOR_FINISH，确保起始状态被系统接收
+         TouchResult result = inject(
+                 obtainEvent(pointers, now, encodeAction(masked, index), isUp ? index : -1),
+                 pointers,
+                 displayId,
+-                isDown ? InputManager.INJECT_INPUT_EVENT_MODE_WAIT_FOR_FINISH
+-                        : InputManager.INJECT_INPUT_EVENT_MODE_ASYNC,
++                isDown ? downMode : InputManager.INJECT_INPUT_EVENT_MODE_ASYNC,
+                 index);
+         // 未送达则槽位不动；之后同 contact 再按下会先整体 CANCEL 自愈
+         if (result == TouchResult.DELIVERED) {
+@@ -228,7 +226,7 @@ public final class InputControlUtils {
+     }
+ 
+     private static synchronized TouchResult apply(TouchPointerSequence.Kind kind, int x, int y, int contact,
+-                                                  int displayId) {
++                                                  int displayId, int downMode) {
+         TouchPointerSequence.Step step = TouchPointerSequence.INSTANCE.plan(kind, slots, contact, x, y);
+         if (!step.getOk()) {
+             logPlanFailure(step, kind, x, y, contact, displayId);
+@@ -237,13 +235,23 @@ public final class InputControlUtils {
+         if (step.getNoop()) {
+             return TouchResult.DELIVERED;
+         }
+-        return injectStep(step, displayId);
++        return injectStep(step, displayId, downMode);
++    }
++
++    private static TouchResult apply(TouchPointerSequence.Kind kind, int x, int y, int contact, int displayId) {
++        return apply(kind, x, y, contact, displayId, InputManager.INJECT_INPUT_EVENT_MODE_WAIT_FOR_FINISH);
+     }
+ 
+     public static TouchResult down(int x, int y, int contact, int displayId) {
+         return apply(TouchPointerSequence.Kind.Down, x, y, contact, displayId);
+     }
+ 
++    /** 同押只等待输入分发结果，让各触点能在同一游戏帧内到达。 */
++    public static TouchResult downForLive(int x, int y, int contact) {
++        return apply(TouchPointerSequence.Kind.Down, x, y, contact, 0,
++                InputManager.INJECT_INPUT_EVENT_MODE_WAIT_FOR_RESULT);
++    }
++
+     public static boolean move(int x, int y, int contact, int displayId) {
+         return apply(TouchPointerSequence.Kind.Move, x, y, contact, displayId) == TouchResult.DELIVERED;
+     }
+diff --git a/app/src/main/java/com/aliothmoon/maafw/bridge/NativeBridgeLib.java b/app/src/main/java/com/aliothmoon/maafw/bridge/NativeBridgeLib.java
+index 2dc50ef..33a94e5 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/bridge/NativeBridgeLib.java
++++ b/app/src/main/java/com/aliothmoon/maafw/bridge/NativeBridgeLib.java
+@@ -37,6 +37,9 @@ public class NativeBridgeLib {
+     /** 帧缓冲为空返回 null */
+     public static native Bitmap getFrameBufferBitmap();
+ 
++    /** 将当前帧缩放至 640×360 RGB 缓冲并返回生产时间（纳秒），失败返回 -1。 */
++    public static native long copyManualLiveFrame(int[] rgb);
++
+     @FastNative
+     public static native long getFrameCount();
+ 
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
+index 4ea90df..926128e 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
+@@ -11,6 +11,8 @@ import com.aliothmoon.maafw.bridge.TextInputDispatcher
+ import com.aliothmoon.maafw.constant.AppFiles
+ import com.aliothmoon.maafw.constant.DefaultDisplayConfig
+ import com.aliothmoon.maafw.constant.DisplayMode
++import com.aliothmoon.maafw.livetool.ManualLiveRemote
++import com.aliothmoon.maafw.livetool.ManualLiveState
+ import com.aliothmoon.maafw.maa.MaaFrameworkLoader
+ import com.aliothmoon.maafw.remote.internal.ActivityUtils
+ import com.aliothmoon.maafw.remote.internal.DisplayLifecycle
+@@ -58,6 +60,7 @@ class RemoteServiceImpl : RemoteService.Stub() {
+     private val virtualDisplayMode = AtomicInteger(DisplayMode.BACKGROUND)
+     private val appPid = AtomicInteger(0)
+     private val destroyed = AtomicBoolean(false)
++    private val manualLive = ManualLiveRemote()
+     private var piRoot: String? = null
+ 
+     // 两者互相引用：host 要把 child 的输出交回 runner 的回调。用 lazy 打破初始化顺序——
+@@ -272,6 +275,7 @@ class RemoteServiceImpl : RemoteService.Stub() {
+ 
+     // 读模式与起停在同一把锁里：切模式与起屏交错时，会按旧模式起出一块没人撤的屏
+     override fun setVirtualDisplayMode(mode: Int): Boolean = synchronized(DisplayLifecycle.lock) {
++        if (manualLive.active) return false
+         when (mode) {
+             DisplayMode.PRIMARY -> {
+                 virtualDisplayMode.set(mode)
+@@ -295,6 +299,7 @@ class RemoteServiceImpl : RemoteService.Stub() {
+     }
+ 
+     override fun startVirtualDisplay(): Int = synchronized(DisplayLifecycle.lock) {
++        if (manualLive.active) return DefaultDisplayConfig.DISPLAY_NONE
+         when (virtualDisplayMode.get()) {
+             DisplayMode.PRIMARY -> PrimaryDisplayManager.start()
+             DisplayMode.BACKGROUND -> startBackgroundDisplay()
+@@ -341,6 +346,7 @@ class RemoteServiceImpl : RemoteService.Stub() {
+         stopDisplayWatchers()
+         GameFpsMonitor.stop()
+         synchronized(DisplayLifecycle.lock) {
++            if (manualLive.active) return
+             when (virtualDisplayMode.get()) {
+                 DisplayMode.PRIMARY -> PrimaryDisplayManager.stop()
+                 DisplayMode.BACKGROUND -> stopBackgroundDisplay()
+@@ -441,7 +447,8 @@ class RemoteServiceImpl : RemoteService.Stub() {
+         runner.setCallback(callback)
+     }
+ 
+-    override fun startRun(runPlanJson: String?): Boolean {
++    override fun startRun(runPlanJson: String?): Boolean = synchronized(DisplayLifecycle.lock) {
++        if (manualLive.active) return false
+         if (runPlanJson.isNullOrBlank()) return false
+         StaleFrameGuard.blankIfVacant()
+         val started = runner.start(runPlanJson)
+@@ -453,6 +460,18 @@ class RemoteServiceImpl : RemoteService.Stub() {
+         return started
+     }
+ 
++    override fun startManualLive(): Int = synchronized(DisplayLifecycle.lock) {
++        if (destroyed.get() || isTaskKeepAlive() || VirtualDisplayManager.getDisplayId() != DefaultDisplayConfig.DISPLAY_NONE) {
++            ManualLiveState.BUSY
++        } else {
++            manualLive.start()
++        }
++    }
++
++    override fun manualLiveStatus(): Int = manualLive.status
++
++    override fun stopManualLive() = manualLive.stop()
++
+     override fun stopRun(): Boolean {
+         stopDisplayWatchers()
+         return runner.stop()
+@@ -577,6 +596,7 @@ class RemoteServiceImpl : RemoteService.Stub() {
+      * 它自己按 flag 文件判要不要动手，没改过时是空操作
+      */
+     private fun cleanup() {
++        manualLive.stop()
+         step("game fps") { GameFpsMonitor.stop() }
+         step("screen size") { ScreenManager.destroy() }
+         step("power") { PowerController.destroy() }
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/PrimaryDisplayManager.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/PrimaryDisplayManager.kt
+index 0a72a56..c01fcc4 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/PrimaryDisplayManager.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/PrimaryDisplayManager.kt
+@@ -24,6 +24,7 @@ object PrimaryDisplayManager {
+     private val display = AtomicReference<IBinder?>()
+     private val virtualDisplay = AtomicReference<VirtualDisplay?>()
+     private val setup = AtomicBoolean(false)
++    private var captureWidth = 0
+ 
+     const val DISPLAY_ID = Display.DEFAULT_DISPLAY
+ 
+@@ -60,7 +61,7 @@ object PrimaryDisplayManager {
+         onDisplayChange(DISPLAY_ID)
+     }
+ 
+-    fun start(): Int = synchronized(DisplayLifecycle.lock) {
++    fun start(requestedWidth: Int = 0): Int = synchronized(DisplayLifecycle.lock) {
+         if (!setup.get()) {
+             setup()
+             setup.set(true)
+@@ -69,6 +70,7 @@ object PrimaryDisplayManager {
+             Ln.w("start: already capturing")
+             return DISPLAY_ID
+         }
++        captureWidth = requestedWidth
+         startInternal()
+     }
+ 
+@@ -90,10 +92,9 @@ object PrimaryDisplayManager {
+     private fun startInternal(): Int {
+         try {
+             val info = displayInfo.get()
+-            val width = info.size().width()
+-            val height = info.size().height()
++            val (width, height) = sampledSize(info)
+             val surface = NativeBridgeLib.setupNativeCapturer(width, height)
+-            createVirtualDisplay(surface, info)
++            createVirtualDisplay(surface, info, width, height)
+             return DISPLAY_ID
+         } catch (t: Throwable) {
+             // 同虚拟屏：capturer 先于建屏分配，建屏失败要撤；异常照旧抛给调用方
+@@ -111,20 +112,29 @@ object PrimaryDisplayManager {
+      * 所以主屏模式下由本对象供数，不接受 payload 里的值
+      */
+     fun getCaptureSize(): Pair<Int, Int>? {
++        if (state.get() != STATE_CAPTURING) return null
++        return displayInfo.get()?.let(::sampledSize)
++    }
++
++    fun getTouchSize(): Pair<Int, Int>? {
+         if (state.get() != STATE_CAPTURING) return null
+         val size = displayInfo.get()?.size() ?: return null
+         return size.width() to size.height()
+     }
+ 
++    private fun sampledSize(info: DisplayInfo): Pair<Int, Int> {
++        val size = info.size()
++        val width = if (captureWidth > 0 && size.width() > size.height()) captureWidth else size.width()
++        return width to size.height() * width / size.width()
++    }
++
+     private fun releaseResources() {
+         virtualDisplay.getAndSet(null)?.release()
+         display.getAndSet(null)?.let { SurfaceControl.destroyDisplay(it) }
+         NativeBridgeLib.releaseNativeCapturer()
+     }
+ 
+-    private fun createVirtualDisplay(surface: Surface, displayInfo: DisplayInfo) {
+-        val width = displayInfo.size().width()
+-        val height = displayInfo.size().height()
++    private fun createVirtualDisplay(surface: Surface, displayInfo: DisplayInfo, width: Int, height: Int) {
+         try {
+             val vd = ServiceManager.getDisplayManager()
+                 .createVirtualDisplay(
+@@ -144,7 +154,7 @@ object PrimaryDisplayManager {
+                 val deviceSize = displayInfo.size()
+                 val layerStack = displayInfo.layerStack()
+                 val rect = deviceSize.toRect()
+-                setDisplaySurface(vd, surface, rect, rect, layerStack)
++                setDisplaySurface(vd, surface, rect, Rect(0, 0, width, height), layerStack)
+                 Ln.d("Display: using SurfaceControl API")
+             } catch (surfaceControlException: Exception) {
+                 Ln.e("Could not create display using DisplayManager", displayManagerException)
+diff --git a/app/src/main/native/bridge.cpp b/app/src/main/native/bridge.cpp
+index c3961ad..b00d996 100644
+--- a/app/src/main/native/bridge.cpp
++++ b/app/src/main/native/bridge.cpp
+@@ -4,6 +4,8 @@
+ #include "bridge_internal.h"
+ #include "bridge_preview.h"
+ 
++#include <cstdlib>
++
+ static jstring ping(JNIEnv *env, jclass clazz) {
+     (void) clazz;
+     return env->NewStringUTF("LibBridge");
+@@ -14,6 +16,36 @@ static jobject nativeGetFrameBufferBitmap(JNIEnv *env, jclass clazz) {
+     return CreateFrameBufferBitmap(env);
+ }
+ 
++static jlong nativeCopyManualLiveFrame(JNIEnv *env, jclass, jintArray rgb) {
++    constexpr int width = 640;
++    constexpr int height = 360;
++    if (!rgb || env->GetArrayLength(rgb) != width * height) return -1;
++    int64_t timestamp_ns = 0;
++    FrameInfo frame = GetLockedPixelsWithTimestamp(&timestamp_ns);
++    if (!frame.data || !frame.width || !frame.height ||
++        std::abs(static_cast<int>(frame.width * 9) - static_cast<int>(frame.height * 16)) > 32) {
++        UnlockPixels(frame);
++        return -1;
++    }
++    jint *dest = env->GetIntArrayElements(rgb, nullptr);
++    if (!dest) {
++        UnlockPixels(frame);
++        return -1;
++    }
++    jint *pixel = dest;
++    const auto *data = static_cast<const uint8_t *>(frame.data);
++    for (int y = 0; y < height; ++y) {
++        const uint8_t *row = data + ((2 * y + 1) * frame.height / (2 * height)) * frame.stride;
++        for (int x = 0; x < width; ++x) {
++            const uint8_t *bgr = row + ((2 * x + 1) * frame.width / (2 * width)) * 3;
++            *pixel++ = (bgr[2] << 16) | (bgr[1] << 8) | bgr[0];
++        }
++    }
++    UnlockPixels(frame);
++    env->ReleaseIntArrayElements(rgb, dest, 0);
++    return timestamp_ns;
++}
++
+ static void nativeSetPreviewSurface(JNIEnv *env, jclass clazz, jobject jSurface) {
+     (void) clazz;
+     SetPreviewSurface(env, jSurface);
+@@ -64,6 +96,7 @@ static JNINativeMethod gMethods[] = {
+         {"setPreviewSurface",     "(Ljava/lang/Object;)V",       reinterpret_cast<void *>(nativeSetPreviewSurface)},
+         {"shutdownPreview",       "()V",                         reinterpret_cast<void *>(nativeShutdownPreview)},
+         {"getFrameBufferBitmap",  "()Landroid/graphics/Bitmap;", reinterpret_cast<void *>(nativeGetFrameBufferBitmap)},
++        {"copyManualLiveFrame", "([I)J", reinterpret_cast<void *>(nativeCopyManualLiveFrame)},
+         {"getFrameCount",         "()J",                         reinterpret_cast<void *>(nativeGetFrameCount)},
+         {"blankFrame",            "(J)Z",                        reinterpret_cast<void *>(nativeBlankFrame)},
+         {"describeReleaseStage",  "()Ljava/lang/String;",        reinterpret_cast<void *>(nativeDescribeReleaseStage)},
+diff --git a/app/src/main/native/bridge_capture.cpp b/app/src/main/native/bridge_capture.cpp
+index 91bad2d..c07b210 100644
+--- a/app/src/main/native/bridge_capture.cpp
++++ b/app/src/main/native/bridge_capture.cpp
+@@ -68,7 +68,9 @@ static void ConsumeLatestImage(AImageReader *reader) {
+ 
+     AHardwareBuffer *hb = nullptr;
+     if (AImage_getHardwareBuffer(image, &hb) == AMEDIA_OK && hb) {
+-        WriteHardwareBufferToFrame(hb);
++        int64_t timestamp_ns = 0;
++        AImage_getTimestamp(image, &timestamp_ns);
++        WriteHardwareBufferToFrame(hb, timestamp_ns);
+     }
+ 
+     bool handedOver = false;
+diff --git a/app/src/main/native/bridge_frame_buffer.cpp b/app/src/main/native/bridge_frame_buffer.cpp
+index 02fcf06..3b86e9b 100644
+--- a/app/src/main/native/bridge_frame_buffer.cpp
++++ b/app/src/main/native/bridge_frame_buffer.cpp
+@@ -292,7 +292,7 @@ std::string DescribeFrameBufferRelease() {
+     return buf;
+ }
+ 
+-bool WriteHardwareBufferToFrame(AHardwareBuffer *buffer) {
++bool WriteHardwareBufferToFrame(AHardwareBuffer *buffer, int64_t timestamp_ns) {
+     if (!buffer || !g_frame_buffers_initialized.load(std::memory_order_acquire)) {
+         return false;
+     }
+@@ -316,6 +316,7 @@ bool WriteHardwareBufferToFrame(AHardwareBuffer *buffer) {
+                        target->height, static_cast<int>(desc.stride) * 4);
+     AHardwareBuffer_unlock(buffer, nullptr);
+ 
++    target->timestamp_ns = timestamp_ns;
+     target->frame_count = g_frame_count.fetch_add(1, std::memory_order_acq_rel) + 1;
+     return CommitWriteBuffer(target);
+ }
+@@ -355,6 +356,10 @@ bool BlankFrame(int64_t expectedFrameCount) {
+ }
+ 
+ BRIDGE_API FrameInfo GetLockedPixels() {
++    return GetLockedPixelsWithTimestamp(nullptr);
++}
++
++FrameInfo GetLockedPixelsWithTimestamp(int64_t *timestamp_ns) {
+     FrameInfo result = {0};
+     const FrameBuffer *frame = LockCurrentFrame();
+     if (!frame) {
+@@ -372,6 +377,7 @@ BRIDGE_API FrameInfo GetLockedPixels() {
+     result.length = static_cast<uint32_t>(frame->bgr_size);
+     result.data = frame->bgr_data;
+     result.frame_ref = const_cast<FrameBuffer *>(frame);
++    if (timestamp_ns) *timestamp_ns = frame->timestamp_ns;
+     return result;
+ }
+ 
+diff --git a/app/src/main/native/bridge_frame_buffer.h b/app/src/main/native/bridge_frame_buffer.h
+index d2c35eb..ff6f9b1 100644
+--- a/app/src/main/native/bridge_frame_buffer.h
++++ b/app/src/main/native/bridge_frame_buffer.h
+@@ -18,6 +18,7 @@ typedef struct {
+     uint8_t *bgr_data;
+     size_t bgr_size;
+     int64_t frame_count;
++    int64_t timestamp_ns;
+     int width;
+     int height;
+     int index;
+@@ -26,7 +27,8 @@ typedef struct {
+ void InitFrameBuffers(int width, int height);
+ void ReleaseFrameBuffers();
+ std::string DescribeFrameBufferRelease();
+-bool WriteHardwareBufferToFrame(AHardwareBuffer *buffer);
++bool WriteHardwareBufferToFrame(AHardwareBuffer *buffer, int64_t timestamp_ns);
++FrameInfo GetLockedPixelsWithTimestamp(int64_t *timestamp_ns);
+ jobject CreateFrameBufferBitmap(JNIEnv *env);
+ int64_t GetFrameCount();
+ 

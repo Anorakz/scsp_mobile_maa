@@ -1,0 +1,114 @@
+{
+  "ScspLaunch": {
+    "action": "StartApp",
+    "package": "com.bandainamcoent.shinycolorsprism/com.google.firebase.MessagingUnityPlayerActivity",
+    "post_delay": 0
+  },
+  "ScspStopGame": {
+    "action": "StopApp",
+    "package": "com.bandainamcoent.shinycolorsprism",
+    "post_delay": 0
+  },
+  "ScspLogin": {
+    "action": "Custom",
+    "custom_action": "ScspRun",
+    "custom_action_param": {
+      "mode": "login"
+    }
+  },
+  "ScspTitle": {
+    "action": "Custom",
+    "custom_action": "ScspRun",
+    "custom_action_param": {
+      "mode": "title"
+    }
+  },
+  "ScspMv": {
+    "action": "Custom",
+    "custom_action": "ScspRun",
+    "custom_action_param": {
+      "mode": "mv"
+    }
+  },
+  "ScspPlay": {
+    "action": "Custom",
+    "custom_action": "ScspRun",
+    "custom_action_param": {
+      "mode": "play"
+    }
+  },
+  "ScspProduce": {
+    "action": "Custom",
+    "custom_action": "ScspRun",
+    "custom_action_param": {
+      "mode": "produce"
+    }
+  },
+  "ScspExplore": {
+    "action": "Custom",
+    "custom_action": "ScspRun",
+    "custom_action_param": {
+      "mode": "explore"
+    }
+  },
+  "ScspPlaySong": {
+    "attach": {
+      "value": ""
+    }
+  },
+  "ScspPlayUnit": {
+    "attach": {
+      "value": 0
+    }
+  },
+  "ScspPlayRecovery": {
+    "attach": {
+      "value": 0
+    }
+  },
+  "ScspPlayRounds": {"attach": {"value": "1"}},
+  "ScspPlayMaxCost": {
+    "attach": {
+      "value": 0
+    }
+  },
+  "ScspProduceGroup": {
+    "attach": {
+      "value": "current"
+    }
+  },
+  "ScspProduceEpisode": {
+    "attach": {
+      "value": 2
+    }
+  },
+  "ScspProduceUnit": {
+    "attach": {
+      "value": 0
+    }
+  },
+  "ScspProduceRecovery": {
+    "attach": {
+      "value": 0
+    }
+  },
+  "ScspProduceMaxCost": {
+    "attach": {
+      "value": 0
+    }
+  },
+  "ScspExchange": {
+    "action": "Custom",
+    "custom_action": "ScspRun",
+    "custom_action_param": {
+      "mode": "exchange"
+    }
+  },
+  "ScspRewards": {
+    "action": "Custom",
+    "custom_action": "ScspRun",
+    "custom_action_param": {
+      "mode": "rewards"
+    }
+  }
+}

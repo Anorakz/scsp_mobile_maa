@@ -1,0 +1,435 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/theme/Theme.kt b/app/src/main/java/com/aliothmoon/maafw/theme/Theme.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/theme/Theme.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/theme/Theme.kt
+@@ -16,20 +16,20 @@
+ import androidx.compose.ui.graphics.Color
+ import com.aliothmoon.maafw.ui.components.MaaPressIndication
+ 
+-// 暖石色（stone）中性系，对齐早期原型 UI 观感
+-private val LightBackground = Color(0xFFFAF9F6)
++// Prism palette
++private val LightBackground = Color(0xFFF4F5FD)
+ private val LightSurface = Color(0xFFFFFFFF)
+-private val LightSurfaceVariant = Color(0xFFF5F5F4)
+-private val LightOnSurface = Color(0xFF1C1917)
+-private val LightOnSurfaceVariant = Color(0xFF78716C)
+-private val LightOutline = Color(0xFFE7E5E4)
+-
+-private val DarkBackground = Color(0xFF121212)
+-private val DarkSurface = Color(0xFF1C1C1E)
+-private val DarkSurfaceVariant = Color(0xFF2C2C2E)
++private val LightSurfaceVariant = Color(0xFFECEFFC)
++private val LightOnSurface = Color(0xFF171B38)
++private val LightOnSurfaceVariant = Color(0xFF606884)
++private val LightOutline = Color(0xFFDDE1F2)
++
++private val DarkBackground = Color(0xFF0D1020)
++private val DarkSurface = Color(0xFF181D33)
++private val DarkSurfaceVariant = Color(0xFF272E49)
+ private val DarkOnSurface = Color(0xFFFFFFFF)
+-private val DarkOnSurfaceVariant = Color(0xFF98989D)
+-private val DarkOutline = Color(0xFF3A3A3C)
++private val DarkOnSurfaceVariant = Color(0xFFAAB3D2)
++private val DarkOutline = Color(0xFF303855)
+ 
+ private fun createLightColorScheme(
+     primary: Color,
+@@ -40,10 +40,10 @@
+     onPrimary = Color(0xFFFFFFFF),
+     primaryContainer = primaryContainer,
+     onPrimaryContainer = onPrimaryContainer,
+-    secondary = Color(0xFFA8A29E),
++    secondary = Color(0xFF606884),
+     onSecondary = Color(0xFFFFFFFF),
+-    secondaryContainer = Color(0xFFF5F5F4),
+-    onSecondaryContainer = Color(0xFF1C1917),
++    secondaryContainer = Color(0xFFECEFFC),
++    onSecondaryContainer = Color(0xFF171B38),
+     tertiary = primary.copy(alpha = 0.8f),
+     onTertiary = Color(0xFFFFFFFF),
+     tertiaryContainer = primaryContainer.copy(alpha = 0.5f),
+@@ -58,9 +58,9 @@
+     // sheet 底（surfaceContainerLow）取 background 同源暖灰，衬白卡片建立层级
+     surfaceContainerLowest = Color(0xFFFFFFFF),
+     surfaceContainerLow = LightBackground,
+-    surfaceContainer = Color(0xFFFAF9F6),
+-    surfaceContainerHigh = Color(0xFFF5F5F4),
+-    surfaceContainerHighest = Color(0xFFE7E5E4),
++    surfaceContainer = Color(0xFFF4F5FD),
++    surfaceContainerHigh = Color(0xFFECEFFC),
++    surfaceContainerHighest = Color(0xFFDDE1F2),
+     outline = LightOutline,
+     outlineVariant = LightSurfaceVariant,
+     error = Color(0xfff53f3f),
+@@ -75,12 +75,12 @@
+     onPrimaryContainer: Color
+ ): ColorScheme = darkColorScheme(
+     primary = primary,
+-    onPrimary = Color(0xFFFFFFFF),
++    onPrimary = Color(0xFF13173A),
+     primaryContainer = primaryContainer,
+     onPrimaryContainer = onPrimaryContainer,
+-    secondary = Color(0xFF98989D),
++    secondary = Color(0xFFAAB3D2),
+     onSecondary = Color(0xFFFFFFFF),
+-    secondaryContainer = Color(0xFF2C2C2E),
++    secondaryContainer = Color(0xFF272E49),
+     onSecondaryContainer = Color(0xFFE5E5EA),
+     tertiary = primary.copy(alpha = 0.8f),
+     onTertiary = Color(0xFFFFFFFF),
+@@ -92,11 +92,11 @@
+     onSurface = DarkOnSurface,
+     surfaceVariant = DarkSurfaceVariant,
+     onSurfaceVariant = DarkOnSurfaceVariant,
+-    surfaceContainerLowest = Color(0xFF0F0F0F),
++    surfaceContainerLowest = Color(0xFF090C19),
+     surfaceContainerLow = DarkBackground,
+-    surfaceContainer = Color(0xFF232325),
+-    surfaceContainerHigh = Color(0xFF2C2C2E),
+-    surfaceContainerHighest = Color(0xFF3A3A3C),
++    surfaceContainer = Color(0xFF202741),
++    surfaceContainerHigh = Color(0xFF272E49),
++    surfaceContainerHighest = Color(0xFF303855),
+     outline = DarkOutline,
+     outlineVariant = DarkSurfaceVariant,
+     error = Color(0xFFFF453A),
+@@ -105,19 +105,19 @@
+     onErrorContainer = Color(0xFFFFDAD6)
+ )
+ 
+-private val BlueLight = createLightColorScheme(
+-    primary = Color(0xFF2563EB),
+-    primaryContainer = Color(0xFFDBEAFE),
+-    onPrimaryContainer = Color(0xFF1E3A8A)
+-)
+-
+-private val BlueDark = createDarkColorScheme(
+-    primary = Color(0xFF3B82F6),
+-    primaryContainer = Color(0xFF1E3A8A),
+-    onPrimaryContainer = Color(0xFFDBEAFE)
+-)
+-
+-/** 可选主题风格；DEFAULT 是暖石色 + 蓝，SEMI_DESIGN 取 Semi Design 的冷灰 + 品牌蓝 */
++private val PrismLight = createLightColorScheme(
++    primary = Color(0xFF5346D6),
++    primaryContainer = Color(0xFFE6E3FF),
++    onPrimaryContainer = Color(0xFF363083)
++)
++
++private val PrismDark = createDarkColorScheme(
++    primary = Color(0xFFA3ACFF),
++    primaryContainer = Color(0xFF393F84),
++    onPrimaryContainer = Color(0xFFE6E3FF)
++)
++
++/** 可选主题风格；DEFAULT 是星蓝色，SEMI_DESIGN 取 Semi Design 的冷灰 + 品牌蓝 */
+ enum class ThemeStyle { DEFAULT, SEMI_DESIGN }
+ 
+ // Semi Design 默认主题配色；色值取自 @douyinfe/semi-theme-default 的 _palette.scss / global.scss
+@@ -296,7 +296,7 @@
+ 
+ internal fun colorSchemeOf(style: ThemeStyle, dark: Boolean, pureBlack: Boolean = false): ColorScheme {
+     val scheme = when (style) {
+-        ThemeStyle.DEFAULT -> if (dark) BlueDark else BlueLight
++        ThemeStyle.DEFAULT -> if (dark) PrismDark else PrismLight
+         ThemeStyle.SEMI_DESIGN -> if (dark) SemiDark else SemiLight
+     }
+     return if (dark && pureBlack) scheme.toPureBlack() else scheme
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt
+@@ -183,7 +183,7 @@
+ ) = composable(route = route, arguments = arguments) { entry -> WallpaperBackdrop { content(entry) } }
+ 
+ /** M3 NavigationBar 固定 80dp 且 padding 不可调，底栏自建成这个高度 */
+-private val BottomBarHeight = 56.dp
++private val BottomBarHeight = 64.dp
+ 
+ /**
+  * 二级页面盖在主 tab 之上时这层的输入处理
+@@ -525,9 +525,16 @@
+                                     verticalArrangement = Arrangement.Center,
+                                 ) {
+                                     Icon(
++                                        modifier = Modifier
++                                            .background(
++                                                if (selected) MaterialTheme.colorScheme.primaryContainer
++                                                else androidx.compose.ui.graphics.Color.Transparent,
++                                                androidx.compose.foundation.shape.CircleShape,
++                                            )
++                                            .padding(horizontal = 15.dp, vertical = 3.dp),
+                                         imageVector = if (selected) destination.filledIcon else destination.outlinedIcon,
+                                         contentDescription = stringResource(destination.labelRes),
+-                                        tint = tint,
++                                        tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else tint,
+                                     )
+                                     Spacer(Modifier.height(MaaDesignTokens.Spacing.xxs))
+                                     Text(
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt b/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
+@@ -11,7 +11,6 @@
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.Row
+-import androidx.compose.foundation.layout.WindowInsets
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
+@@ -29,9 +28,6 @@
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.LocalContentColor
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.ExperimentalMaterial3Api
+-import androidx.compose.material3.TopAppBar
+-import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.TextButton
+ import androidx.compose.runtime.Composable
+@@ -55,9 +51,7 @@
+ import com.aliothmoon.maafw.privileged.SystemPermission
+ import com.aliothmoon.maafw.project.ProjectState
+ import com.aliothmoon.maafw.privileged.PrivilegedServiceState
+-import com.aliothmoon.maafw.session.ServiceStatus
+ import com.aliothmoon.maafw.session.SessionIntent
+-import com.aliothmoon.maafw.session.StatusTone
+ import com.aliothmoon.maafw.runner.screenSize
+ import com.aliothmoon.maafw.session.SessionUiState
+ import com.aliothmoon.maafw.i18n.asString
+@@ -71,7 +65,6 @@
+ import com.aliothmoon.maafw.ui.components.MaaCard
+ import com.aliothmoon.maafw.ui.components.cardRowClickable
+ import com.aliothmoon.maafw.ui.components.MaaDiagnosticList
+-import com.aliothmoon.maafw.ui.components.MaaInfoRow
+ import com.aliothmoon.maafw.ui.components.MaaLabeledControlRow
+ import com.aliothmoon.maafw.ui.components.MaaSingleChoiceFlow
+ import com.aliothmoon.maafw.ui.components.MaaSwitch
+@@ -80,12 +73,12 @@
+ import com.aliothmoon.maafw.translation.TranslationToolsCard
+ import com.aliothmoon.maafw.ui.components.maaClickable
+ 
+-/**
+- * 首页版面对齐 MaaMeow：概览（含更新区块）-> 资源 -> 运行模式 -> 权限 -> 服务入口 -> 诊断
+- * 资源选择、运行模式与更新源/渠道从设置页迁来，避免与任务页重复；
+- * 启动自检与自动下载开关仍在设置页
+- */
+-@OptIn(ExperimentalMaterial3Api::class)
++import com.aliothmoon.maafw.prism.PrismBanner
++import com.aliothmoon.maafw.prism.PrismHeading
++import androidx.compose.material.icons.rounded.Tune
++import androidx.compose.material.icons.rounded.AspectRatio
++import androidx.compose.ui.unit.dp
++
+ @Composable
+ fun HomeScreen(
+     state: SessionUiState,
+@@ -99,24 +92,8 @@
+     val appLabel = remember(context) {
+         context.applicationInfo.loadLabel(context.packageManager).toString()
+     }
+-    // 标题钉在顶部不随内容滚动
++    val screen = remember(context) { screenSize(context) }
+     Column(modifier = modifier.fillMaxSize()) {
+-        TopAppBar(
+-            title = {
+-                Text(
+-                    text = appLabel,
+-                    style = MaterialTheme.typography.headlineMedium,
+-                    fontWeight = FontWeight.SemiBold,
+-                )
+-            },
+-            // AppRoot 的 Scaffold 已吃掉状态栏顶部 inset，这里不能再加一次
+-            windowInsets = WindowInsets(0, 0, 0, 0),
+-            colors = TopAppBarDefaults.topAppBarColors(
+-                containerColor = MaterialTheme.colorScheme.background,
+-                titleContentColor = MaterialTheme.colorScheme.onBackground,
+-                actionIconContentColor = MaterialTheme.colorScheme.primary,
+-            ),
+-        )
+         Column(
+             modifier = Modifier
+                 .weight(1f)
+@@ -125,90 +102,36 @@
+                 .padding(
+                     start = MaaDesignTokens.Spacing.lg,
+                     end = MaaDesignTokens.Spacing.lg,
+-                    top = MaaDesignTokens.Spacing.sm,
++                    top = MaaDesignTokens.Spacing.lg,
+                     bottom = MaaDesignTokens.Spacing.lg,
+                 ),
+             verticalArrangement = Arrangement.spacedBy(MaaDesignTokens.Spacing.md),
+         ) {
+-            OverviewCard(state, update, onSettingsIntent)
++            PrismBanner(appLabel, "${screen.width} × ${screen.height}", state.serviceStatus)
++            if (!state.privilegedServiceConnected) ServiceActionButtons(state, onIntent)
+             TranslationToolsCard()
++            PrismHeading(stringResource(R.string.prism_controls))
++            RunModeCard(state, onIntent)
+             SettingSearchTarget(SettingAnchors.RESOURCE) { ResourceCard(state, onIntent) }
+             // 出不出卡得在锚点外判断：锚点的 Box 里空着也占一份 spacedBy 间距
+             state.environment?.takeIf { it.controllerCandidates.size >= 2 }?.let { environment ->
+                 SettingSearchTarget(SettingAnchors.CONTROLLER) { ControllerCard(environment, state, onIntent) }
+             }
+-            RunModeCard(state, onIntent)
+             SettingSearchTarget(SettingAnchors.PERMISSIONS) { PermissionCard(state, onIntent) }
+-            ServiceActionButtons(state, onIntent)
++            if (state.privilegedServiceConnected) ServiceActionButtons(state, onIntent)
++            MaaCard(
++                title = stringResource(R.string.settings_section_update),
++                collapsible = true,
++                initiallyExpanded = false,
++                summary = BuildConfig.VERSION_NAME,
++                revealToken = if (update.downloading) true else null,
++            ) {
++                UpdateSection(update, onSettingsIntent)
++            }
+             ProjectDiagnosticsCard(state)
+         }
+     }
+ }
+-
+-@Composable
+-private fun OverviewCard(
+-    state: SessionUiState,
+-    update: UpdatePanelState,
+-    onSettingsIntent: (SettingsIntent) -> Unit,
+-) {
+-    // 分辨率展示用设备真实屏幕尺寸（Misc.getScreenSize），与前后台 / 虚拟屏偏好无关
+-    val context = LocalContext.current
+-    val screen = remember(context) { screenSize(context) }
+-    MaaCard(title = stringResource(R.string.home_overview)) {
+-        MaaInfoRow(
+-            stringResource(R.string.home_display_resolution),
+-            "${screen.width} × ${screen.height}",
+-        )
+-        MaaInfoRow(stringResource(R.string.settings_version), BuildConfig.VERSION_NAME)
+-        MaaLabeledControlRow(
+-            label = stringResource(R.string.home_service_status),
+-            labelStyle = MaterialTheme.typography.bodyMedium,
+-            labelColor = MaterialTheme.colorScheme.onSurface,
+-            trailing = { ServiceStatusIndicator(status = state.serviceStatus) },
+-        )
+-        UpdateSection(update, onSettingsIntent)
+-    }
+-}
+-
+-/**
+- * 状态点 + 文案 + 忙时转圈
+- *
+- * 语气到颜色的映射只此一处；`StatusTone.Warning` 在 M3 里没有对应槽位，
+- * 用 tertiary 而不是自造颜色——深色主题下自造色多半会撞背景
+- */
+-@Composable
+-private fun ServiceStatusIndicator(status: ServiceStatus) {
+-    val color = when (status.tone) {
+-        StatusTone.Primary -> MaterialTheme.colorScheme.primary
+-        StatusTone.Warning -> MaterialTheme.colorScheme.tertiary
+-        StatusTone.Error -> MaterialTheme.colorScheme.error
+-        StatusTone.Neutral -> MaterialTheme.colorScheme.onSurfaceVariant
+-    }
+-    Row(
+-        verticalAlignment = Alignment.CenterVertically,
+-        horizontalArrangement = Arrangement.spacedBy(MaaDesignTokens.Spacing.xs),
+-    ) {
+-        Box(
+-            modifier = Modifier
+-                .size(MaaDesignTokens.IconSize.dotMd)
+-                .clip(CircleShape)
+-                .background(color),
+-        )
+-        Text(
+-            text = status.text.asString(),
+-            style = MaterialTheme.typography.bodyMedium,
+-            color = color,
+-        )
+-        if (status.busy) {
+-            CircularProgressIndicator(
+-                modifier = Modifier.size(MaaDesignTokens.IconSize.xs),
+-                strokeWidth = MaaDesignTokens.Border.marker,
+-                color = color,
+-            )
+-        }
+-    }
+-}
+-
+ 
+ @Composable
+ private fun PermissionCard(state: SessionUiState, onIntent: (SessionIntent) -> Unit) {
+@@ -500,7 +423,9 @@
+             horizontalArrangement = Arrangement.SpaceBetween,
+             verticalAlignment = Alignment.CenterVertically,
+         ) {
++            Icon(Icons.Rounded.Tune, null, tint = MaterialTheme.colorScheme.primary)
+             Text(
++                modifier = Modifier.weight(1f).padding(start = 10.dp),
+                 text = stringResource(R.string.settings_run_mode),
+                 style = MaterialTheme.typography.titleMedium,
+             )
+@@ -534,7 +459,13 @@
+ 
+ @Composable
+ private fun ForegroundResolutionCard(onIntent: (SessionIntent) -> Unit) {
+-    MaaCard(title = stringResource(R.string.foreground_resolution_title)) {
++    MaaCard(
++        title = stringResource(R.string.foreground_resolution_title),
++        collapsible = true,
++        initiallyExpanded = false,
++        leading = { Icon(Icons.Rounded.AspectRatio, null, tint = MaterialTheme.colorScheme.primary) },
++        revealToken = anchorRevealToken(SettingAnchors.FOREGROUND_RESOLUTION),
++    ) {
+         Text(
+             text = stringResource(R.string.foreground_resolution_hint),
+             style = MaterialTheme.typography.bodySmall,
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt b/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt
+@@ -186,6 +186,9 @@
+         ) {
+             Box(Modifier.fillMaxSize()) {
+                 content()
++                if (!running && watchdogState != WatchdogState.READY) {
++                    com.aliothmoon.maafw.prism.PrismStandby()
++                }
+                 WatchdogStatusBadge(
+                     status = resolvePreviewBadgeStatus(watchdogState, running),
+                     modifier = Modifier
+diff --git a/app/src/main/res/mipmap-anydpi/ic_launcher.xml b/app/src/main/res/mipmap-anydpi/ic_launcher.xml
+--- a/app/src/main/res/mipmap-anydpi/ic_launcher.xml
++++ b/app/src/main/res/mipmap-anydpi/ic_launcher.xml
+@@ -1,5 +1,8 @@
+-<?xml version="1.0" encoding="utf-8"?>
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+-    <background android:drawable="@color/ic_launcher_background" />
+-    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
++    <background android:drawable="@drawable/prism_back"/>
++    <foreground>
++        <inset android:drawable="@drawable/madoka_higuchi"
++            android:insetLeft="-26%" android:insetTop="-10%"
++            android:insetRight="-52%" android:insetBottom="-111%"/>
++    </foreground>
+ </adaptive-icon>
+diff --git a/app/src/main/res/mipmap-anydpi/ic_launcher_round.xml b/app/src/main/res/mipmap-anydpi/ic_launcher_round.xml
+--- a/app/src/main/res/mipmap-anydpi/ic_launcher_round.xml
++++ b/app/src/main/res/mipmap-anydpi/ic_launcher_round.xml
+@@ -1,5 +1,8 @@
+-<?xml version="1.0" encoding="utf-8"?>
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+-    <background android:drawable="@color/ic_launcher_background" />
+-    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
++    <background android:drawable="@drawable/prism_back"/>
++    <foreground>
++        <inset android:drawable="@drawable/madoka_higuchi"
++            android:insetLeft="-26%" android:insetTop="-10%"
++            android:insetRight="-52%" android:insetBottom="-111%"/>
++    </foreground>
+ </adaptive-icon>
+diff --git a/app/src/main/res/values/ic_launcher_background.xml b/app/src/main/res/values/ic_launcher_background.xml
+index e81f0cf..6c0215e 100644
+--- a/app/src/main/res/values/ic_launcher_background.xml
++++ b/app/src/main/res/values/ic_launcher_background.xml
+@@ -1,3 +1,3 @@
+ <resources>
+-  <color name="ic_launcher_background">#beaaa0</color>
++  <color name="ic_launcher_background">#201B58</color>
+ </resources>
+\ No newline at end of file

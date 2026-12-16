@@ -1,0 +1,25 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/overlay/border/BorderOverlayManager.kt b/app/src/main/java/com/aliothmoon/maafw/overlay/border/BorderOverlayManager.kt
+index bcb80d8..1963b54 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/overlay/border/BorderOverlayManager.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/overlay/border/BorderOverlayManager.kt
+@@ -2,6 +2,8 @@ package com.aliothmoon.maafw.overlay.border
+ 
+ import android.content.Context
+ import android.graphics.PixelFormat
++import android.hardware.input.InputManager
++import android.os.Build
+ import android.view.WindowManager
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.withContext
+@@ -62,5 +64,11 @@ class BorderOverlayManager(private val context: Context) {
+         PixelFormat.TRANSLUCENT,
+     ).apply {
+         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
++            val inputManager = context.getSystemService(InputManager::class.java)
++            // InputDispatcher uses the whole window's alpha, including transparent pixels.
++            val limit = inputManager?.maximumObscuringOpacityForTouch ?: 0.8f
++            alpha = minOf(0.55f, limit * 0.7f)
++        }
+     }
+ }

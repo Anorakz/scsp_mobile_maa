@@ -1,0 +1,979 @@
+{
+  "flow": {
+    "click_to_start": true,
+    "max_clicks": 2,
+    "title_wait_timeout_ms": 30000,
+    "post_click_timeout_ms": 60000,
+    "rate_limit_ms": 1000,
+    "overall_timeout_sec": 300,
+    "process_check_interval_sec": 2.5,
+    "stable_alive_sec": 60,
+    "restart_wait_sec": 12,
+    "max_restarts": 2,
+    "start_rate_window_sec": 600,
+    "max_starts_per_window": 3,
+    "in_game_stable_sec": 7,
+    "stable_check_interval_sec": 0.8,
+    "stable_confirm_timeout_sec": 90,
+    "in_game_verify_sec": 30,
+    "in_game_verify_max_sec": 90,
+    "in_game_absent_sec": 20,
+    "in_game_absent_after_loading_sec": 5,
+    "verify_sample_interval_sec": 1.0,
+    "post_click_grace_sec": 3.0,
+    "mv_explore": false,
+    "mv_explore_cfg": {
+      "sample_interval_sec": 0.9,
+      "max_duration_sec": 180,
+      "frame_diff_threshold": 12.0,
+      "max_frames": 200,
+      "only_changed_frames": true,
+      "expected_width": 1280,
+      "expected_height": 720,
+      "geometry_tolerance": 4,
+      "black_mean_max": 12.0,
+      "bad_frame_warn_after": 3,
+      "diff_downsample_step": 8
+    },
+    "mv_enabled": false,
+    "mv": {
+      "start_delay_sec": 3.0,
+      "overall_timeout_sec": 240,
+      "step_timeout_sec": 15,
+      "step_retry": 2,
+      "return_home_confirm_sec": 20,
+      "load_wait_sec": 6.0,
+      "steps": [
+        {
+          "id": "1_click_live",
+          "template": [
+            "home_nav_bottom_right.png"
+          ],
+          "threshold": [
+            0.55
+          ],
+          "roi": [
+            [
+              1040,
+              570,
+              240,
+              150
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "mv_watch_button.png"
+        },
+        {
+          "id": "2_click_watch",
+          "template": [
+            "mv_watch_button.png"
+          ],
+          "threshold": [
+            0.75
+          ],
+          "roi": [
+            [
+              820,
+              630,
+              260,
+              90
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "mv_start_button.png"
+        },
+        {
+          "id": "3_click_start",
+          "template": [
+            "mv_start_button.png"
+          ],
+          "threshold": [
+            0.75
+          ],
+          "roi": [
+            [
+              1030,
+              630,
+              250,
+              90
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "gone",
+          "post_wait_sec": 6.0
+        },
+        {
+          "id": "4_tap_screen",
+          "click": "coord",
+          "coord": [
+            640,
+            360
+          ],
+          "confirm": "mv_ff_button.png"
+        },
+        {
+          "id": "5_click_ff",
+          "template": [
+            "mv_ff_button.png"
+          ],
+          "threshold": [
+            0.75
+          ],
+          "roi": [
+            [
+              1170,
+              0,
+              110,
+              110
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "mv_watch_button.png"
+        },
+        {
+          "id": "6_click_back",
+          "template": [
+            "mv_back_button.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            [
+              0,
+              630,
+              110,
+              90
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "home"
+        }
+      ],
+      "dialog_check": true,
+      "dialogs": [
+        {
+          "id": "discard_live",
+          "template": [
+            "mv_dialog_title.png"
+          ],
+          "threshold": [
+            0.75
+          ],
+          "roi": [
+            [
+              220,
+              160,
+              850,
+              90
+            ]
+          ],
+          "click_template": [
+            "mv_dialog_discard.png"
+          ],
+          "click_threshold": [
+            0.75
+          ],
+          "click_roi": [
+            [
+              640,
+              440,
+              260,
+              110
+            ]
+          ]
+        }
+      ]
+    },
+    "play_enabled": false,
+    "play": {
+      "start_delay_sec": 3.0,
+      "overall_timeout_sec": 300,
+      "step_timeout_sec": 15,
+      "step_retry": 2,
+      "return_home_confirm_sec": 20,
+      "steps": [
+        {
+          "id": "1_click_live",
+          "template": [
+            "home_nav_bottom_right.png"
+          ],
+          "threshold": [
+            0.55
+          ],
+          "roi": [
+            [
+              1040,
+              570,
+              240,
+              150
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "play_decide_button.png"
+        },
+        {
+          "id": "2_click_decide",
+          "template": [
+            "play_decide_button.png"
+          ],
+          "threshold": [
+            0.75
+          ],
+          "roi": [
+            [
+              1030,
+              630,
+              250,
+              90
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "play_skip_button.png"
+        },
+        {
+          "id": "3_click_skip",
+          "template": [
+            "play_skip_button.png"
+          ],
+          "threshold": [
+            0.85
+          ],
+          "roi": [
+            [
+              1090,
+              630,
+              190,
+              90
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "play_dialog_title.png"
+        },
+        {
+          "id": "4_dialog_start",
+          "template": [
+            "play_start_button.png"
+          ],
+          "threshold": [
+            0.75
+          ],
+          "roi": [
+            [
+              620,
+              630,
+              260,
+              90
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "play_result_title.png",
+          "precheck": {
+            "template": [
+              "play_max_checked.png"
+            ],
+            "threshold": [
+              0.8
+            ],
+            "roi": [
+              [
+                420,
+                340,
+                130,
+                90
+              ]
+            ],
+            "coord": [
+              479,
+              380
+            ],
+            "miss_tag": "play_max_unchecked"
+          }
+        },
+        {
+          "id": "5_click_ok",
+          "template": [
+            "play_ok_button.png",
+            "play_ok_button2.png"
+          ],
+          "threshold": [
+            0.75,
+            0.75
+          ],
+          "roi": [
+            [
+              500,
+              640,
+              280,
+              80
+            ],
+            [
+              500,
+              640,
+              280,
+              80
+            ]
+          ],
+          "click": "box_center",
+          "confirm": ""
+        },
+        {
+          "id": "5b_close_reward",
+          "type": "dismiss_loop",
+          "dismiss_templates": [
+            "play_reward_close.png"
+          ],
+          "dismiss_thresholds": [
+            0.8
+          ],
+          "max_clicks": 3,
+          "poll_sec": 1.5,
+          "wait_sec": 6.0,
+          "followup_wait_sec": 3.0,
+          "click_settle_sec": 2.0,
+          "click_change_timeout_sec": 2.0,
+          "click_change_threshold": 12.0,
+          "save_after_tag": "play_after_reward"
+        },
+        {
+          "id": "6_back_team",
+          "template": [
+            "mv_back_button.png"
+          ],
+          "threshold": [
+            0.75
+          ],
+          "roi": [
+            [
+              0,
+              630,
+              110,
+              90
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "play_decide_button.png"
+        },
+        {
+          "id": "7_back_song",
+          "template": [
+            "mv_back_button.png"
+          ],
+          "threshold": [
+            0.75
+          ],
+          "roi": [
+            [
+              0,
+              630,
+              110,
+              90
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "home"
+        },
+        {
+          "id": "8_confirm_home",
+          "click": "none",
+          "confirm": "home"
+        }
+      ],
+      "confirm_params": {
+        "play_dialog_title.png": {
+          "threshold": [
+            0.75
+          ],
+          "roi": [
+            [
+              0,
+              0,
+              340,
+              80
+            ]
+          ]
+        },
+        "play_result_title.png": {
+          "threshold": [
+            0.75
+          ],
+          "roi": [
+            [
+              430,
+              0,
+              420,
+              90
+            ]
+          ]
+        }
+      }
+    },
+    "produce_enabled": false,
+    "produce": {
+      "start_delay_sec": 3.0,
+      "overall_timeout_sec": 2400,
+      "step_timeout_sec": 20,
+      "step_retry": 1,
+      "return_home_confirm_sec": 20,
+      "min_st_to_start": 10,
+      "check_st_entry_template": "produce_entry_card.png",
+      "check_st_entry_threshold": 0.8,
+      "max_rounds": 1,
+      "max_next_clicks": 12,
+      "next_loop_timeout_sec": 900,
+      "unknown_timeout_sec": 30,
+      "click_change_timeout_sec": 15,
+      "click_change_threshold": 12.0,
+      "click_change_downsample_step": 8,
+      "confirm_params": {
+        "produce_done.png": {
+          "threshold": [
+            0.95
+          ],
+          "roi": [
+            null
+          ]
+        },
+        "produce_entry_card.png": {
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ]
+        },
+        "produce_episode_select.png": {
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ]
+        },
+        "produce_next_ready.png": {
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ]
+        }
+      },
+      "st_bar": {
+        "x": 985,
+        "y": 41,
+        "w": 163,
+        "h": 6,
+        "luma_threshold": 185,
+        "min_fill_pct": 3
+      },
+      "steps": [
+        {
+          "id": "1_menu_button",
+          "template": [
+            "produce_menu_button.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            [
+              1180,
+              0,
+              100,
+              80
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "",
+          "confirm_templates": [
+            "produce_menu_card.png",
+            "produce_menu_card_inprogress.png"
+          ]
+        },
+        {
+          "id": "2a_resume_check",
+          "label": "2a_resume_check",
+          "type": "branch_click",
+          "phase": "main",
+          "template": [
+            "produce_menu_card_inprogress.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ],
+          "goto": "season_start",
+          "settle": 6.0
+        },
+        {
+          "id": "2b_resume_badge",
+          "label": "season_start",
+          "type": "branch_click",
+          "phase": "season",
+          "template": [
+            "produce_resume_badge.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            [
+              760,
+              250,
+              220,
+              110
+            ]
+          ],
+          "goto": "2c_resume_restart",
+          "timeout_sec": 5,
+          "settle": 2.0
+        },
+        {
+          "id": "2c_resume_restart",
+          "label": "2c_resume_restart",
+          "type": "branch_click",
+          "phase": "season",
+          "template": [
+            "produce_resume_restart.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            [
+              740,
+              560,
+              300,
+              120
+            ]
+          ],
+          "goto": "next_loop_start",
+          "timeout_sec": 6,
+          "settle": 3.0
+        },
+        {
+          "id": "2d_resume_entry",
+          "label": "2d_resume_entry",
+          "type": "branch_click",
+          "phase": "season",
+          "template": [
+            "produce_entry_card.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            [
+              560,
+              110,
+              460,
+              260
+            ]
+          ],
+          "goto": "next_loop_start",
+          "timeout_sec": 5,
+          "settle": 6.0
+        },
+        {
+          "id": "2_menu_card",
+          "template": [
+            "produce_menu_card.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            [
+              300,
+              60,
+              380,
+              180
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "produce_entry_card.png"
+        },
+        {
+          "id": "3_entry_card",
+          "template": [
+            "produce_entry_card.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ],
+          "click": "box_center",
+          "confirm": "produce_st10_label.png"
+        },
+        {
+          "id": "4_st10",
+          "template": [
+            "produce_st10_label.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ],
+          "click": "box_center",
+          "confirm": "produce_hard.png"
+        },
+        {
+          "id": "5_hard",
+          "template": [
+            "produce_hard.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ],
+          "click": "box_center",
+          "confirm": "produce_decide_popup.png"
+        },
+        {
+          "id": "6_decide_popup",
+          "template": [
+            "produce_decide_popup.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ],
+          "click": "box_center",
+          "confirm": "produce_decide_idol.png"
+        },
+        {
+          "id": "7_decide_idol",
+          "template": [
+            "produce_decide_idol.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ],
+          "click": "box_center",
+          "confirm": "produce_support_row.png"
+        },
+        {
+          "id": "8_support_row",
+          "template": [
+            "produce_support_row.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ],
+          "click": "box_center",
+          "confirm": "produce_confirm_support.png"
+        },
+        {
+          "id": "9_confirm_support",
+          "template": [
+            "produce_confirm_support.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ],
+          "click": "box_center",
+          "confirm": "produce_inherit_box.png"
+        },
+        {
+          "id": "10_inherit_box",
+          "template": [
+            "produce_inherit_box.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ],
+          "click": "box_center",
+          "confirm": "produce_inherit_combo.png"
+        },
+        {
+          "id": "11_inherit_combo",
+          "template": [
+            "produce_inherit_combo.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ],
+          "click": "box_center",
+          "confirm": "produce_inherit_confirm.png"
+        },
+        {
+          "id": "12_inherit_confirm",
+          "template": [
+            "produce_inherit_confirm.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ],
+          "click": "box_center",
+          "confirm": "produce_start.png"
+        },
+        {
+          "id": "13_start",
+          "template": [
+            "produce_start.png"
+          ],
+          "threshold": [
+            0.8
+          ],
+          "roi": [
+            null
+          ],
+          "click": "box_center",
+          "confirm": "",
+          "confirm_templates": [
+            "produce_next_ready.png"
+          ],
+          "confirm_timeout_sec": 45
+        },
+        {
+          "id": "14_next_loop",
+          "label": "next_loop_start",
+          "phase": "season",
+          "type": "next_loop",
+          "next_templates": [
+            {
+              "template": "produce_next_ready.png",
+              "threshold": 0.9,
+              "roi": null
+            },
+            {
+              "template": "produce_finish_next.png",
+              "threshold": 0.9,
+              "roi": [
+                1020,
+                610,
+                260,
+                110
+              ]
+            },
+            {
+              "template": "produce_award_obtain.png",
+              "threshold": 0.9,
+              "roi": [
+                1000,
+                560,
+                280,
+                140
+              ]
+            }
+          ],
+          "done_template": "produce_done.png",
+          "poll_sec": 1.5
+        },
+        {
+          "id": "17b_close_reward",
+          "phase": "tail",
+          "type": "dismiss_loop",
+          "dismiss_templates": [
+            "produce_reward_close.png"
+          ],
+          "dismiss_thresholds": [
+            0.8
+          ],
+          "max_clicks": 3,
+          "poll_sec": 1.5,
+          "wait_sec": 6.0,
+          "followup_wait_sec": 3.0,
+          "click_settle_sec": 2.0,
+          "click_change_timeout_sec": 2.0,
+          "click_change_threshold": 12.0
+        },
+        {
+          "id": "18_done",
+          "template": [
+            "produce_done.png"
+          ],
+          "threshold": [
+            0.95
+          ],
+          "roi": [
+            null
+          ],
+          "click": "box_center",
+          "confirm": "",
+          "confirm_templates": [
+            "produce_entry_card.png",
+            "produce_episode_select.png"
+          ],
+          "timeout_sec": 15,
+          "confirm_timeout_sec": 20,
+          "phase": "tail"
+        },
+        {
+          "id": "19_back_to_yusei",
+          "template": [
+            "mv_back_button.png"
+          ],
+          "threshold": [
+            0.75
+          ],
+          "roi": [
+            [
+              0,
+              630,
+              110,
+              90
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "",
+          "diagnose_after": {
+            "tag": "produce_after_19_back",
+            "templates": [
+              "produce_entry_card.png",
+              "produce_episode_select.png"
+            ],
+            "labels": [
+              "育成主页",
+              "剧集页"
+            ],
+            "threshold": 0.8,
+            "wait_sec": 1.5,
+            "result_field": "produce_after_19_back_page"
+          },
+          "phase": "tail"
+        },
+        {
+          "id": "20_check_st",
+          "phase": "tail",
+          "type": "check_st"
+        },
+        {
+          "id": "21_back_home",
+          "template": [
+            "mv_back_button.png"
+          ],
+          "threshold": [
+            0.75
+          ],
+          "roi": [
+            [
+              0,
+              630,
+              110,
+              90
+            ]
+          ],
+          "click": "box_center",
+          "confirm": "home",
+          "phase": "tail"
+        }
+      ]
+    },
+    "popup_clear": {
+      "enabled": true,
+      "taps": 4,
+      "interval_sec": 3.0,
+      "coord": [
+        640,
+        360
+      ],
+      "min_wait_sec": 8.0
+    }
+  },
+  "recognition": {
+    "template": {
+      "files": [
+        "touch_to_start.png",
+        "touch_to_start_v2.png",
+        "touch_to_start_v3.png",
+        "touch_to_start_v4.png",
+        "touch_to_start_v5.png",
+        "touch_to_start_v6.png",
+        "touch_to_start_v7.png",
+        "touch_to_start_v8.png"
+      ],
+      "threshold": 0.5,
+      "method": 5,
+      "roi": [
+        380,
+        540,
+        520,
+        90
+      ],
+      "crop": [
+        468,
+        576,
+        793,
+        599
+      ]
+    },
+    "loading_template": {
+      "file": "loading_now.png",
+      "threshold": 0.6,
+      "roi": [
+        860,
+        630,
+        340,
+        90
+      ],
+      "source": "artifacts/20-loading-user.png（用户提供的真实加载页，实际 2246×1254）→ 归一化 1280×720（artifacts/20-loading-1280.png）→ crop=(895,657,1150,696) 255×39",
+      "note_scale": "用户原图 2246×1254（比例 1.791）与运行时 1280×720（1.778）略差 0.7%，按宽高分别缩放到 1280×720 后裁模板；模板只在运行时几何 1280×720±2 生效，其它尺寸自动跳过模板判据（交给统计判据）。"
+    },
+    "loading_frame": {
+      "black_mean_max": 45,
+      "white_mean_min": 220,
+      "white_std_max": 12,
+      "std_min": 8
+    },
+    "in_game_marker_template": [
+      "home_nav_bottom_right.png",
+      "home_lb_diamond.png",
+      "home_top_right_icons.png"
+    ],
+    "in_game_marker_threshold": [
+      0.55,
+      0.75,
+      0.6
+    ],
+    "in_game_marker_roi": [
+      [
+        1040,
+        570,
+        240,
+        150
+      ],
+      [
+        0,
+        0,
+        140,
+        100
+      ],
+      [
+        910,
+        0,
+        370,
+        110
+      ]
+    ]
+  }
+}

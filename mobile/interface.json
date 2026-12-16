@@ -1,0 +1,522 @@
+{
+  "interface_version": 2,
+  "github": "https://github.com/Anorakz/scsp_mobile_maa",
+  "name": "ScspMaa",
+  "label": "SCSP MAA",
+  "description": "SHINY COLORS Song for Prism 的安卓自动化助手。任务需要 Shizuku 或 Root，日常任务自动适配横屏比例，手动打歌请使用 16:9 横屏。",
+  "license": "LICENSE",
+  "controller": [
+    {
+      "name": "Android",
+      "type": "Adb",
+      "display_short_side": 720
+    }
+  ],
+  "resource": [
+    {
+      "name": "日本服",
+      "path": [
+        "./resource"
+      ]
+    }
+  ],
+  "agent": [
+    {
+      "child_exec": "python3",
+      "child_args": [
+        "-u",
+        "agent/main.py"
+      ]
+    }
+  ],
+  "task": [
+    {
+      "name": "启动并登录",
+      "entry": "ScspLogin",
+      "description": "等待标题画面并进入游戏，识别到主界面才算完成。"
+    },
+    {
+      "name": "等待标题画面",
+      "entry": "ScspTitle",
+      "description": "启动游戏并停在 TOUCH TO START 画面。"
+    },
+    {
+      "name": "观看 MV",
+      "entry": "ScspMv",
+      "description": "从主界面进入 Live 观看 MV，也可在游戏中先选曲再启动任务。"
+    },
+    {
+      "name": "自动打歌（跳过）",
+      "entry": "ScspPlay",
+      "description": "选择最高可打难度和指定 Live 编队。默认消耗 1 LB，也可启用游戏内的最大消耗。",
+      "option": [
+        "PlaySong",
+        "PlayUnit",
+        "PlayRounds",
+        "PlayRecovery",
+        "PlayMaxCost"
+      ]
+    },
+    {
+      "name": "自动育成",
+      "entry": "ScspProduce",
+      "description": "按所选组合、剧本和编队循环育成，确认剩余 ST 低于 10 才完成。默认每轮消耗 10 ST，可启用最大消耗。",
+      "option": [
+        "ProduceGroup",
+        "ProduceEpisode",
+        "ProduceUnit",
+        "ProduceRecovery",
+        "ProduceMaxCost"
+      ]
+    },
+    {
+      "name": "采集 MV 截图",
+      "entry": "ScspExplore",
+      "description": "登录后由你手动操作，按画面变化保存截图。请使用前台模式。"
+    },
+    {
+      "name": "交换所兑换",
+      "entry": "ScspExchange",
+      "description": "在マネー分类兑换一件标有「本日あと1回」的物品。用于完成每日交换任务。"
+    },
+    {
+      "name": "领取奖励",
+      "entry": "ScspRewards",
+      "description": "领取礼物箱、每日任务、主线任务、赛季免费奖励和活动任务中可领取的奖励。"
+    }
+  ],
+  "option": {
+    "PlayRounds": {
+      "type": "input",
+      "label": "连续打歌次数",
+      "description": "每轮结算后重新选曲，LB 不足提前结束。仅首轮按补给设置用药，最大消耗按每轮计算。",
+      "inputs": [{
+        "name": "rounds",
+        "label": "次数（1–20）",
+        "default": "1",
+        "verify": "^(?:[1-9]|1[0-9]|20)$",
+        "pattern_msg": "请输入 1 到 20 的整数。",
+        "pipeline_type": "string"
+      }],
+      "pipeline_override": {"ScspPlayRounds": {"attach": {"value": "{rounds}"}}}
+    },
+    "PlayMaxCost": {
+      "type": "switch",
+      "label": "LB 最大消耗",
+      "description": "关闭时消耗 1 LB。开启时使用游戏内的最大消耗。",
+      "default_case": "Off",
+      "cases": [
+        {
+          "name": "Off",
+          "label": "关闭（1 LB）",
+          "pipeline_override": {"ScspPlayMaxCost": {"attach": {"value": 0}}}
+        },
+        {
+          "name": "On",
+          "label": "开启（游戏内最大值）",
+          "pipeline_override": {"ScspPlayMaxCost": {"attach": {"value": 1}}}
+        }
+      ]
+    },
+    "ProduceMaxCost": {
+      "type": "switch",
+      "label": "ST 最大消耗",
+      "description": "关闭时消耗 10 ST。开启时使用游戏内的最大消耗。",
+      "default_case": "Off",
+      "cases": [
+        {
+          "name": "Off",
+          "label": "关闭（10 ST）",
+          "pipeline_override": {"ScspProduceMaxCost": {"attach": {"value": 0}}}
+        },
+        {
+          "name": "On",
+          "label": "开启（游戏内最大值）",
+          "pipeline_override": {"ScspProduceMaxCost": {"attach": {"value": 1}}}
+        }
+      ]
+    },
+    "PlaySong": {
+      "type": "input",
+      "label": "曲名",
+      "description": "留空沿用当前歌曲。可输入日服曲名。",
+      "inputs": [
+        {
+          "name": "song",
+          "label": "曲名",
+          "default": "",
+          "verify": "^.{0,100}$",
+          "pattern_msg": "留空沿用当前歌曲。可输入日服曲名。",
+          "pipeline_type": "string"
+        }
+      ],
+      "pipeline_override": {
+        "ScspPlaySong": {
+          "attach": {
+            "value": "{song}"
+          }
+        }
+      }
+    },
+    "PlayUnit": {
+      "type": "input",
+      "label": "Live 编队号",
+      "description": "0 沿用当前编队，1–20 指定编号。",
+      "inputs": [
+        {
+          "name": "unit",
+          "label": "Live 编队号",
+          "default": "0",
+          "verify": "^(?:[0-9]|1[0-9]|20)$",
+          "pattern_msg": "0 沿用当前编队，1–20 指定编号。",
+          "pipeline_type": "string"
+        }
+      ],
+      "pipeline_override": {
+        "ScspPlayUnit": {
+          "attach": {
+            "value": "{unit}"
+          }
+        }
+      }
+    },
+    "ProduceGroup": {
+      "type": "select",
+      "label": "偶像组合",
+      "default_case": "Current",
+      "cases": [
+        {
+          "name": "Current",
+          "label": "沿用当前",
+          "pipeline_override": {
+            "ScspProduceGroup": {
+              "attach": {
+                "value": "current"
+              }
+            }
+          }
+        },
+        {
+          "name": "Illumination",
+          "label": "illumination STARS",
+          "pipeline_override": {
+            "ScspProduceGroup": {
+              "attach": {
+                "value": "illumination"
+              }
+            }
+          }
+        },
+        {
+          "name": "Antica",
+          "label": "L’Antica",
+          "pipeline_override": {
+            "ScspProduceGroup": {
+              "attach": {
+                "value": "antica"
+              }
+            }
+          }
+        },
+        {
+          "name": "Houkago",
+          "label": "放課後クライマックスガールズ",
+          "pipeline_override": {
+            "ScspProduceGroup": {
+              "attach": {
+                "value": "houkago"
+              }
+            }
+          }
+        },
+        {
+          "name": "Alstroemeria",
+          "label": "ALSTROEMERIA",
+          "pipeline_override": {
+            "ScspProduceGroup": {
+              "attach": {
+                "value": "alstroemeria"
+              }
+            }
+          }
+        },
+        {
+          "name": "Straylight",
+          "label": "Straylight",
+          "pipeline_override": {
+            "ScspProduceGroup": {
+              "attach": {
+                "value": "straylight"
+              }
+            }
+          }
+        },
+        {
+          "name": "Noctchill",
+          "label": "noctchill",
+          "pipeline_override": {
+            "ScspProduceGroup": {
+              "attach": {
+                "value": "noctchill"
+              }
+            }
+          }
+        },
+        {
+          "name": "SHHis",
+          "label": "SHHis",
+          "pipeline_override": {
+            "ScspProduceGroup": {
+              "attach": {
+                "value": "shhis"
+              }
+            }
+          }
+        },
+        {
+          "name": "CoMETIK",
+          "label": "CoMETIK",
+          "pipeline_override": {
+            "ScspProduceGroup": {
+              "attach": {
+                "value": "cometik"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ProduceEpisode": {
+      "type": "select",
+      "label": "剧本",
+      "default_case": "2",
+      "cases": [
+        {
+          "name": "1",
+          "label": "第 1 章",
+          "pipeline_override": {
+            "ScspProduceEpisode": {
+              "attach": {
+                "value": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "2",
+          "label": "第 2 章",
+          "pipeline_override": {
+            "ScspProduceEpisode": {
+              "attach": {
+                "value": 2
+              }
+            }
+          }
+        },
+        {
+          "name": "3",
+          "label": "第 3 章",
+          "pipeline_override": {
+            "ScspProduceEpisode": {
+              "attach": {
+                "value": 3
+              }
+            }
+          }
+        }
+      ],
+      "description": "只能运行游戏中已解锁的章节。"
+    },
+    "ProduceUnit": {
+      "type": "select",
+      "label": "育成编队",
+      "default_case": "0",
+      "cases": [
+        {
+          "name": "0",
+          "label": "沿用当前",
+          "pipeline_override": {
+            "ScspProduceUnit": {
+              "attach": {
+                "value": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "1",
+          "label": "第 1 号",
+          "pipeline_override": {
+            "ScspProduceUnit": {
+              "attach": {
+                "value": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "2",
+          "label": "第 2 号",
+          "pipeline_override": {
+            "ScspProduceUnit": {
+              "attach": {
+                "value": 2
+              }
+            }
+          }
+        },
+        {
+          "name": "3",
+          "label": "第 3 号",
+          "pipeline_override": {
+            "ScspProduceUnit": {
+              "attach": {
+                "value": 3
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PlayRecovery": {
+      "type": "select",
+      "label": "LB 药剂补给",
+      "default_case": "Fallback",
+      "cases": [
+        {
+          "name": "Off",
+          "label": "不使用药剂",
+          "pipeline_override": {
+            "ScspPlayRecovery": {
+              "attach": {
+                "value": "off"
+              }
+            }
+          }
+        },
+        {
+          "name": "Fallback",
+          "label": "体力不足时用一瓶",
+          "pipeline_override": {
+            "ScspPlayRecovery": {
+              "attach": {
+                "value": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "Full",
+          "label": "执行前补到自然上限（20）",
+          "pipeline_override": {
+            "ScspPlayRecovery": {
+              "attach": {
+                "value": "full"
+              }
+            }
+          }
+        },
+        {
+          "name": "Custom",
+          "label": "执行前补到自定义上限",
+          "option": [
+            "PlayRecoveryTarget"
+          ]
+        }
+      ],
+      "description": "只使用药剂。大瓶优先，且不超过上限。"
+    },
+    "PlayRecoveryTarget": {
+      "type": "input",
+      "label": "LB 补给上限",
+      "description": "请输入 1–1000 的体力目标。",
+      "inputs": [
+        {
+          "name": "PlayCap",
+          "label": "LB 补给上限",
+          "default": "20",
+          "verify": "^(?:[1-9][0-9]{0,2}|1000)$",
+          "pattern_msg": "请输入 1–1000 的体力目标。",
+          "pipeline_type": "string"
+        }
+      ],
+      "pipeline_override": {
+        "ScspPlayRecovery": {
+          "attach": {
+            "value": "{PlayCap}"
+          }
+        }
+      }
+    },
+    "ProduceRecovery": {
+      "type": "select",
+      "label": "ST 药剂补给",
+      "default_case": "Fallback",
+      "cases": [
+        {
+          "name": "Off",
+          "label": "不使用药剂",
+          "pipeline_override": {
+            "ScspProduceRecovery": {
+              "attach": {
+                "value": "off"
+              }
+            }
+          }
+        },
+        {
+          "name": "Fallback",
+          "label": "本任务体力不足时最多用一瓶",
+          "pipeline_override": {
+            "ScspProduceRecovery": {
+              "attach": {
+                "value": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "Full",
+          "label": "首轮前补到自然上限（100）",
+          "pipeline_override": {
+            "ScspProduceRecovery": {
+              "attach": {
+                "value": "full"
+              }
+            }
+          }
+        },
+        {
+          "name": "Custom",
+          "label": "首轮前补到自定义上限",
+          "option": [
+            "ProduceRecoveryTarget"
+          ]
+        }
+      ],
+      "description": "只使用药剂。大瓶优先，且不超过上限。"
+    },
+    "ProduceRecoveryTarget": {
+      "type": "input",
+      "label": "ST 补给上限",
+      "description": "请输入 10–1000 的体力目标。",
+      "inputs": [
+        {
+          "name": "ProduceCap",
+          "label": "ST 补给上限",
+          "default": "100",
+          "verify": "^(?:[1-9][0-9]{1,2}|1000)$",
+          "pattern_msg": "请输入 10–1000 的体力目标。",
+          "pipeline_type": "string"
+        }
+      ],
+      "pipeline_override": {
+        "ScspProduceRecovery": {
+          "attach": {
+            "value": "{ProduceCap}"
+          }
+        }
+      }
+    }
+  }
+}

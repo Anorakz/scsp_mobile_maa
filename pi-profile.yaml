@@ -1,0 +1,38 @@
+assets: mobile
+include:
+  - interface.json
+  - resource/**
+  - agent/*.py
+  - agent/*.json
+  - LICENSE
+
+app:
+  id: scsp
+  label: SCSP MAA
+
+display:
+  presets:
+    - label: 720P · 16:9
+      width: 1280
+      height: 720
+      dpi: 240
+
+logs:
+  include:
+    - debug/agent.log
+    - debug/last_result.json
+    - debug/screencap/*.png
+
+agent:
+  sourceDir: .cache/agent-dist
+  abi: [arm64-v8a, x86_64]
+  runtimes:
+    - location: bundle
+      executable: bin/python3
+      name: SCSP Agent
+      args: [-u, agent/main.py]
+      env:
+        PYTHONHOME: "{bundle}/prefix"
+        PYTHONPATH: "{bundle}/site-packages/pure.zip:{bundle}/site-packages"
+        LD_LIBRARY_PATH: "{bundle}/prefix/lib:{nativeLibs}"
+        MAAFW_BINARY_PATH: "{nativeLibs}"

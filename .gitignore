@@ -1,0 +1,13 @@
+.cache/
+android/
+dist/
+debug/
+__pycache__/
+
+
+*.keystore
+*.jks
+.env
+local.properties
+*.apk
+*.idsig

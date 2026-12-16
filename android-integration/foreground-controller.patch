@@ -1,0 +1,70 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
+@@ -59,14 +59,8 @@
+     /** 已构建的 resource 对应的路径；变了就重建 */
+     private var loadedResourcePaths: List<String> = emptyList()
+ 
+-    /**
+-     * 已建 controller 绑定的 display_id；变了必须重建
+-     *
+-     * 光判 `MaaControllerConnected` 不够：切运行模式后旧 controller 仍报 connected，
+-     * 但它的 display_id 指向的屏已经销毁了，`start_app` 会拿着废 id 去 launchDisplayId
+-     * 而被系统拒（`SecurityException: Permission Denial ... with launchDisplayId=<旧 id>`）
+-     */
+-    private var boundDisplayId: Int? = null
++    // The native controller snapshots its display ID, touch size and launch mode.
++    private var boundControllerConfig: String? = null
+ 
+     /** agent child 的 cwd，对齐上游 MaaPiCli 的 `agent.cwd = resource_dir_` */
+     private var projectRoot: String? = null
+@@ -397,11 +391,11 @@
+         // agent client 断开与销毁时还要对登记过的对象 remove_sink，旧对象先拆就成了野指针；
+         // 这样换屏时活着的 agent 照常复用，不必重拉 child
+         var retired: RetiredHandles? = null
++        val config = buildControllerConfig(payload, displayId)
+         if (controller == null ||
+-            boundDisplayId != displayId ||
++            boundControllerConfig != config ||
+             lib.MaaControllerConnected(controller).toInt() == 0
+         ) {
+-            val config = buildControllerConfig(payload, displayId)
+             val ctrl = lib.MaaAndroidNativeControllerCreate(config)
+                 ?: return PrepareFailure.of(PrepareFailureCode.CONTROLLER_CREATE, "MaaAndroidNativeControllerCreate failed: $config")
+             lib.MaaControllerAddSink(ctrl, eventSink, null)
+@@ -417,7 +411,7 @@
+             // Tasker 手里是旧 controller 的裸指针，跟着一起退
+             retired = RetiredHandles(controller, takeTasker())
+             controller = ctrl
+-            boundDisplayId = displayId
++            boundControllerConfig = config
+         }
+ 
+         try {
+@@ -636,9 +630,14 @@
+      */
+     private fun buildControllerConfig(payload: RunPlanPayload, displayId: Int): String {
+         val (width, height) = when (payload.displayMode) {
+-            // 主屏尺寸跟着旋转变，app 侧发 payload 时算的值可能已经过期，只认采集器当下这一份
+-            DisplayMode.PRIMARY -> PrimaryDisplayManager.getCaptureSize()
+-                ?: (DefaultDisplayConfig.WIDTH to DefaultDisplayConfig.HEIGHT)
++            DisplayMode.PRIMARY -> {
++                // The foreground queue often starts over the portrait launcher.
++                // SCSP only accepts game interaction in landscape. Set the touch
++                // bounds for that orientation before launching it to avoid clamping X.
++                val (w, h) = PrimaryDisplayManager.getCaptureSize()
++                    ?: (DefaultDisplayConfig.WIDTH to DefaultDisplayConfig.HEIGHT)
++                maxOf(w, h) to minOf(w, h)
++            }
+ 
+             else -> {
+                 val vd = VirtualDisplayManager.getConfig()
+@@ -693,7 +692,7 @@
+         releaseTasker(lib)
+         controller?.let { destroyController(lib, it) }
+         controller = null
+-        boundDisplayId = null
++        boundControllerConfig = null
+     }
+ 
+     private fun destroyController(lib: MaaFrameworkLibrary, handle: Pointer) {

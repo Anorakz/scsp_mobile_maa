@@ -1,0 +1,29 @@
+diff --git a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
+--- a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
++++ b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
+@@ -217,4 +217,5 @@ interface RemoteService {
+-    int startManualLive() = 94;
++    int startManualLive(boolean review) = 94;
+     int manualLiveStatus() = 95;
+     oneway void stopManualLive() = 96;
++    int manualLiveLife() = 97;
+ }
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
+@@ -463,11 +463,13 @@ class RemoteServiceImpl : RemoteService.Stub() {
+-    override fun startManualLive(): Int = synchronized(DisplayLifecycle.lock) {
++    override fun startManualLive(review: Boolean): Int = synchronized(DisplayLifecycle.lock) {
+         if (destroyed.get() || isTaskKeepAlive() || VirtualDisplayManager.getDisplayId() != DefaultDisplayConfig.DISPLAY_NONE) {
+             ManualLiveState.BUSY
+         } else {
+-            manualLive.start()
++            manualLive.start(review)
+         }
+     }
+ 
+     override fun manualLiveStatus(): Int = manualLive.status
+ 
++    override fun manualLiveLife(): Int = manualLive.finalLife
++
+     override fun stopManualLive() = manualLive.stop()

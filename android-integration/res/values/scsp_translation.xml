@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prism_controls">运行配置</string>
+    <string name="prism_offline">离线界面与剧情翻译</string>
+    <string name="prism_rhythm">普通 Live 与技术杯</string>
+    <string name="prism_tools">常用工具</string>
+    <string name="scsp_tools">工具</string>
+    <string name="scsp_translation">游戏汉化</string>
+    <string name="scsp_translation_description">离线翻译游戏界面和剧情对白</string>
+    <string name="scsp_live_tool">手动打歌</string>
+    <string name="scsp_live_description">普通打歌和技术挑战杯</string>
+    <string name="scsp_live_normal">普通打歌</string>
+    <string name="scsp_live_cup">活动打歌 · 技术挑战杯</string>
+    <string name="scsp_live_cup_instructions">从主页、选曲列表或挑战杯页面开启。工具会选择指定难度，关闭自动设置时直接手动开始，开启时等设置页关闭。工具不会点击消耗钥匙的按钮。技术杯没有 LIFE 血条，不核对血量。</string>
+    <string name="scsp_live_cup_waiting">等待技术挑战杯入口，可手动进入挑战杯页面</string>
+    <string name="scsp_live_cup_retry">已接入技术杯准备页，沿用游戏设置，请手动开始</string>
+    <string name="scsp_live_cup_ready">已选择指定难度，请手动开始挑战杯</string>
+    <string name="scsp_live_instructions">在编队页开启工具。关闭自动设置时沿用游戏设置，不打开设置页。开启时等设置页关闭后再开始 Live。请使用默认音符样式和横屏 16:9，保留 LIFE 槽。</string>
+    <string name="scsp_live_review_on">核对通关和剩余血量</string>
+    <string name="scsp_live_review_off">跳过结果核对</string>
+    <string name="scsp_live_prepare_effects">自动关闭特效并核对 120 FPS</string>
+    <string name="scsp_live_unplayed">自动打没有成绩记录的曲目</string>
+    <string name="scsp_live_unplayed_instructions">从选曲列表或编队页启动。关闭自动设置时不进入设置页。按当前筛选和难度将每首无成绩曲目打一遍，只用 0 LB。</string>
+    <string name="scsp_live_batch_scanning">正在查找没有成绩记录的曲目</string>
+    <string name="scsp_live_batch_complete">已扫完选曲列表，打了 %1$d 首</string>
+    <string name="scsp_live_batch_blocked">未能确认选曲或结算界面，已停止</string>
+    <string name="scsp_live_batch_zero_lb">请先在编队页把 Live 消耗设为 0 LB</string>
+    <string name="scsp_live_start">开启并返回游戏</string>
+    <string name="scsp_live_stop">停止</string>
+    <string name="scsp_live_waiting">等待进入编队确认页</string>
+    <string name="scsp_live_preparing">正在配置 Live 设置</string>
+    <string name="scsp_live_ready">已就绪，等待开始普通 Live</string>
+    <string name="scsp_live_effects_failed">特效设置未确认，请在编队页或挑战杯页面重新开启工具</string>
+    <string name="scsp_live_frame_rate_failed">未能确认游戏的 120 FPS 上限，打歌已停止</string>
+    <string name="scsp_live_playing">正在处理 Live 音符</string>
+    <string name="scsp_live_reviewing">等待游戏结算，核对通关和剩余血量</string>
+    <string name="scsp_live_verified">已通关，剩余血量约 %1$s%%</string>
+    <string name="scsp_live_low_life">已通关，剩余血量约 %1$s%%，未高于一半</string>
+    <string name="scsp_live_not_cleared">游戏结算显示未通关</string>
+    <string name="scsp_live_review_unavailable">未能核对通关和剩余血量</string>
+    <string name="scsp_live_ended">已离开 Live 谱面</string>
+    <string name="scsp_live_stopped">已停止</string>
+    <string name="scsp_live_timeout">等候谱面超时</string>
+    <string name="scsp_live_failed">启动失败，请检查日服游戏和 Shizuku 或 Root 是否可用</string>
+    <string name="scsp_live_busy">请先停止 MAA 自动任务或关闭虚拟屏预览</string>
+</resources>

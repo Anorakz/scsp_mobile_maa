@@ -1,0 +1,102 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index ee8b355..232584d 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -34,6 +34,13 @@ android {
+     androidResources {
+         noCompress += "zip"
+     }
++
++    sourceSets.getByName("main") {
++        java.srcDir("scsp-translation/src")
++        kotlin.srcDir("scsp-translation/kotlin")
++        assets.srcDir("scsp-translation/assets")
++        res.srcDir("scsp-translation/res")
++    }
+ }
+ 
+ baselineProfile {
+@@ -43,6 +50,7 @@ baselineProfile {
+ }
+ 
+ dependencies {
++    implementation(files("scsp-translation/onnxruntime.aar"))
+     compileOnly(project(":hidden-api"))
+     // 特权进程代码的单测要 mock 隐藏接口
+     testImplementation(project(":hidden-api"))
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index ae8f045..ffa5801 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -20,6 +20,7 @@
+     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
++    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+ 
+     <!--
+       定时任务
+@@ -84,6 +85,15 @@
+             </intent-filter>
+         </activity>
+ 
++        <activity
++            android:name="dev.scsp.subtitles.MainActivity"
++            android:exported="false"
++            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
++        <service
++            android:name="dev.scsp.subtitles.CaptureService"
++            android:exported="false"
++            android:foregroundServiceType="mediaProjection" />
++
+         <!-- 重启中转：主进程自己拉起的任务会随进程一起被系统移除，交给独立进程杀主进程再拉起 -->
+         <activity
+             android:name=".util.RestartActivity"
+@@ -195,6 +205,7 @@
+     </application>
+ 
+     <queries>
++        <package android:name="com.bandainamcoent.shinycolorsprism" />
+         <package android:name="moe.shizuku.privileged.api" />
+         <!-- 定时应用黑名单：选应用页列桌面应用，命中时取应用名 -->
+         <intent>
+diff --git a/app/src/main/java/com/aliothmoon/maafw/di/RunnerModule.kt b/app/src/main/java/com/aliothmoon/maafw/di/RunnerModule.kt
+index b16aa54..75f1a2a 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/di/RunnerModule.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/di/RunnerModule.kt
+@@ -58,6 +58,7 @@ import com.aliothmoon.maafw.runner.WatchdogNoticeHook
+ import com.aliothmoon.maafw.service.AccessibilityTextInputSink
+ import com.aliothmoon.maafw.service.ForegroundRunKeepAlive
+ import com.aliothmoon.maafw.settings.AppSettingsManager
++import com.aliothmoon.maafw.translation.TranslationRunHook
+ import com.aliothmoon.maafw.util.LauncherApps
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.flow.first
+@@ -196,6 +197,7 @@ val runnerModule = module {
+                     },
+                 ),
+                 SessionLogHook(get()),
++                TranslationRunHook,
+                 TelemetryHook(get()),
+                 NotificationHook(get()),
+                 PrivilegedConnectHook(get()),
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt b/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
+index b032792..3016631 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
+@@ -77,6 +77,7 @@ import com.aliothmoon.maafw.ui.components.MaaSingleChoiceFlow
+ import com.aliothmoon.maafw.ui.components.MaaSwitch
+ import com.aliothmoon.maafw.settings.SettingsIntent
+ import com.aliothmoon.maafw.settings.UpdatePanelState
++import com.aliothmoon.maafw.translation.TranslationToolsCard
+ import com.aliothmoon.maafw.ui.components.maaClickable
+ 
+ /**
+@@ -130,6 +131,7 @@ fun HomeScreen(
+             verticalArrangement = Arrangement.spacedBy(MaaDesignTokens.Spacing.md),
+         ) {
+             OverviewCard(state, update, onSettingsIntent)
++            TranslationToolsCard()
+             SettingSearchTarget(SettingAnchors.RESOURCE) { ResourceCard(state, onIntent) }
+             // 出不出卡得在锚点外判断：锚点的 Box 里空着也占一份 spacedBy 间距
+             state.environment?.takeIf { it.controllerCandidates.size >= 2 }?.let { environment ->

@@ -1,0 +1,27 @@
+--- a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
++++ b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
+@@ -215,7 +215,7 @@
+      */
+     boolean setPackageNetworkingEnabled(String packageName, boolean enabled) = 84;
+ 
+-    int startManualLive(boolean review, boolean effects, boolean unplayed) = 94;
++    int startManualLive(boolean review, boolean effects, boolean unplayed, int entry) = 94;
+     int manualLiveStatus() = 95;
+     oneway void stopManualLive() = 96;
+     int manualLiveLife() = 97;
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
+@@ -460,11 +460,11 @@
+         return started
+     }
+ 
+-    override fun startManualLive(review: Boolean, effects: Boolean, unplayed: Boolean): Int = synchronized(DisplayLifecycle.lock) {
++    override fun startManualLive(review: Boolean, effects: Boolean, unplayed: Boolean, entry: Int): Int = synchronized(DisplayLifecycle.lock) {
+         if (destroyed.get() || isTaskKeepAlive() || VirtualDisplayManager.getDisplayId() != DefaultDisplayConfig.DISPLAY_NONE) {
+             ManualLiveState.BUSY
+         } else {
+-            manualLive.start(review, effects, unplayed)
++            manualLive.start(review, effects, unplayed, entry)
+         }
+     }
+ 
