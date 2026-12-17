@@ -12,6 +12,19 @@
 - [MAA-Meow](https://github.com/Aliothmoon/MAA-Meow) 是《明日方舟》的安卓 MAA。
 - [MaaFwApp](https://github.com/Aliothmoon/MaaFwApp/blob/1736e50deef562dc7bc0addf7c232a64897b55ac/INTEGRATION.md) 提供本项目使用的 AndroidNative 控制器、PI V2 界面和 Python Agent 打包方式。
 
+## 独立资源更新
+
+从 v1.0.172 开始，在首页展开「更新」，点击「检查并更新任务资源」。无需手动解压或重装。更新器只接受与当前 APK 版本号匹配、由同一 RSA 证书签名的资源，校验后等待当前队列结束再安装。下一轮任务会重新加载 Python、模板和任务定义。APK 升级后以新安装包内的资源为基础。手动打歌的原生识别、汉化和客户端界面仍通过 APK 更新。
+
+独立资源版本使用 GitHub 预发布标签 `pi-<VERSION_CODE>-<递增序号>`，与正式安装包渠道分开。下面的 PowerShell 示例从已提交的 mobile 目录生成资源包。签名环境与 APK 发布一致。请先推送提交，确保工作目录干净。资源包只允许包含 agent、resource、interface.json 和 LICENSE。
+
+```powershell
+$tag = 'pi-172-1'
+git archive --format=zip --output=dist/SCSP-MAA-resources.zip HEAD:mobile
+$signature = java tools/SignResource.java $tag dist/SCSP-MAA-resources.zip
+if ($LASTEXITCODE -eq 0) { gh release create $tag dist/SCSP-MAA-resources.zip --target (git rev-parse HEAD) --prerelease --notes $signature }
+```
+
 ## 首页与主题
 
 首页顶部显示服务状态、屏幕尺寸和安装版本。常用工具下可直接打开游戏汉化或手动打歌。更新源、渠道与 CDK 收在首页下方的「更新」卡片中。前台模式可在「运行配置」内展开「屏幕分辨率」。

@@ -98,3 +98,4 @@ def stage_translation(frontend: Path, source: Path) -> None:
     apply_frontend_patch(frontend, "normal-task-ownership.patch")
     apply_frontend_patch(frontend, "foreground-controller.patch")
     apply_frontend_patch(frontend, "display-restore.patch")
+    apply_frontend_patch(frontend, "resource-update.patch")

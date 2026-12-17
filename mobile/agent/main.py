@@ -405,7 +405,7 @@ def run_task(context, mode):
             cfg, screencap_fn=session.capture, is_alive_fn=session.alive,
             save_fn=flows.save_probe_frame, log_fn=flows.log,
         )
-        return bool(result.get("saved")), f"MV_CAPTURE {result}"
+        return bool(result.get("saved")), f"MV_CAPTURE {result.get('stop_reason')} saved={result.get('saved')}"
     if mode == "rewards":
         return reward_workflow.run_rewards(session, marker)
     if mode == "exchange":

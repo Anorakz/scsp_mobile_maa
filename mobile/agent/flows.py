@@ -2208,7 +2208,7 @@ def _run_flow_generic(cfg: dict, *, ctrl, tasker, hwnd, marker_hit_fn, monitor,
                 return False, f"{sid}: {why}"
             lf(f"{short} 步骤 {sid} ✔ {why}")
 
-        lf(f"【{label}】全部步骤完成，已回到主界面", "OK")
+        lf(f"【{label}】当前步骤完成", "OK")
         return True, "all steps done"
     except Exception as exc:  # noqa: BLE001 - 意外异常：留图+WARN 后向上抛，由 _finish_ok 吞掉
         try:

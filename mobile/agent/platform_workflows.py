@@ -151,17 +151,18 @@ def return_from_live_list(session, marker, *, from_setup=False):
             return "confirmation"
         if from_setup and locate(session, frame, LIVE_TEAM):
             return "team"
-        if is_play_song_selection(session, frame):
+        if is_play_song_selection(session, frame) or is_mv_song_selection(session, frame):
             return "songs"
         if event_live_button(session, frame):
             return "event"
         return None
 
     previous = None
-    for _ in range(5 if from_setup else 3):
+    retry_at = 0.0
+    for _ in range(7 if from_setup else 5):
         def changed_page(frame):
             page = page_kind(frame)
-            return page if page != previous else None
+            return page if page != previous or (page == "songs" and time.monotonic() >= retry_at) else None
 
         state = wait_for(session, changed_page, timeout=12)
         if state == "home":
@@ -175,10 +176,17 @@ def return_from_live_list(session, marker, *, from_setup=False):
         if state not in controls:
             break
         button, prerequisites = controls[state]
-        if not wait_for(session, lambda frame: locate(session, frame, button)
-                        if all(locate(session, frame, page) for page in prerequisites) else None, timeout=5):
-            break
-        if not verified_click(session, button, prerequisites):
+        if state == "songs":
+            def back_button(frame):
+                if is_play_song_selection(session, frame) or is_mv_song_selection(session, frame):
+                    return locate(session, frame, BACK)
+                return None
+            center = wait_for(session, back_button, timeout=5)
+            if not center or not session.post_click(*center).wait().succeeded:
+                break
+            flows.log("Live · 已核对选曲页并点击返回")
+            retry_at = time.monotonic() + 2.5
+        elif not wait_for(session, lambda _: verified_click(session, button, prerequisites), timeout=5):
             break
         previous = state
     return False
@@ -196,55 +204,68 @@ def return_from_mv(session, marker):
     return False, "MV_HOME_UNVERIFIED"
 
 
+def skip_mv(session, marker, controls, finish):
+    fast_forward = (finish["template"][0], finish["threshold"][0], finish["roi"][0])
+    started = time.monotonic()
+    reveal_at = started
+    clicked_at = None
+    reveals = 0
+    while session.alive() and time.monotonic() - started < 55:
+        frame = session.capture()
+        now = time.monotonic()
+        if frame is None:
+            time.sleep(0.15)
+            continue
+        if locate(session, frame, CONNECTION_ERROR):
+            return False, "MV_RETURN_RELOGIN"
+        if button := locate(session, frame, fast_forward):
+            if clicked_at is None or now - clicked_at >= 2:
+                if not session.post_click(*button).wait().succeeded:
+                    return False, "MV_SKIP_CLICK_FAILED"
+                clicked_at = now
+                flows.log(f"MV · 识别到快进键并点击，启动后 {now-started:.2f}s，唤出控件 {reveals} 次")
+        elif is_play_song_selection(session, frame) or is_mv_song_selection(session, frame):
+            if clicked_at is not None:
+                flows.log(f"MV · 快进后 {now-clicked_at:.2f}s 返回选曲")
+                return return_from_mv(session, marker)
+            if now - started > 12:
+                return False, "MV_DID_NOT_START"
+        elif clicked_at is not None:
+            if marker(frame):
+                return True, "MV_COMPLETE"
+            if now - clicked_at > 24:
+                return False, "MV_RETURN_UNVERIFIED"
+        elif locate(session, frame, MV_UNIT):
+            if now - started > 12:
+                return False, "MV_DID_NOT_START"
+        elif now >= reveal_at:
+            if marker(frame) or locate(session, frame, LIVE_TEAM) or locate(session, frame, PLAY_CONFIRM):
+                return False, "MV_PLAYBACK_UNVERIFIED"
+            if not session.post_click(*controls["coord"]).wait().succeeded:
+                return False, "MV_CONTROLS_UNVERIFIED"
+            reveals += 1
+            reveal_at = time.monotonic() + 1.2
+        time.sleep(0.16)
+    return False, "MV_RETURN_UNVERIFIED" if clicked_at else "MV_SKIP_NOT_FOUND"
+
+
 def run_mv(cfg, session, marker):
-    _, watch, start, controls, finish, _ = cfg["flow"]["mv"]["steps"]
+    _, _, _, controls, finish, _ = cfg["flow"]["mv"]["steps"]
     frame = session.capture()
-    adapted = session.viewport and (session.viewport.cx or session.viewport.cy)
     requires_start = bool(locate(session, frame, MV_UNIT))
     if not requires_start:
         if not is_play_song_selection(session, frame) and not enter_song_list(session, marker):
             return False, "MV_ENTRY_UNVERIFIED"
         if not choose_mv_song(session):
             return False, "MV_NO_PLAYABLE_SONG"
-
-        watched = step_template(watch, MV_WATCH)
         requires_start = not locate(session, session.capture(), MV_2D)
-        watched["confirm"] = MV_UNIT[0] if requires_start else "gone"
-        if adapted:
-            if not verified_click(session, MV_WATCH, [SONG_LIST]):
-                return False, "MV_WATCH_UNVERIFIED"
-        else:
-            ok, reason = run_steps(cfg, session, marker, "mv", [watched], extra=[MV_UNIT])
-            if not ok:
-                return ok, reason
+        if not verified_click(session, MV_WATCH, [SONG_LIST]):
+            return False, "MV_WATCH_UNVERIFIED"
     if requires_start:
-        # The page title is visible before the animated Start control is available.
-        if not wait_for(session, lambda _: verified_click(session, MV_START, [MV_UNIT]), timeout=12):
+        if not wait_for(session, lambda _: verified_click(session, MV_START, [MV_UNIT]), timeout=18):
             return False, "MV_START_UNVERIFIED"
-    time.sleep(start.get("post_wait_sec", 6))
-    frame = session.capture()
-    if is_mv_song_selection(session, frame):
-        return return_from_mv(session, marker)
-    if locate(session, frame, MV_UNIT):
-        return False, "MV_DID_NOT_START"
-    if adapted:
-        fast_forward = (finish["template"][0], finish["threshold"][0], finish["roi"][0])
-        for _ in range(3):
-            if verified_click(session, fast_forward):
-                break
-            if is_mv_song_selection(session, session.capture()):
-                return return_from_mv(session, marker)
-            if not session.post_click(*controls["coord"]).wait().succeeded:
-                return False, "MV_CONTROLS_UNVERIFIED"
-            time.sleep(0.6)
-        if not wait_for(session, lambda image: is_mv_song_selection(session, image), timeout=15):
-            return False, "MV_RETURN_UNVERIFIED"
-        return return_from_mv(session, marker)
-    finish = dict(finish, confirm=MV_WATCH[0], timeout_sec=15)
-    ok, reason = run_steps(cfg, session, marker, "mv", [controls, finish], extra=[MV_WATCH])
-    if not ok:
-        return ok, reason
-    return return_from_mv(session, marker)
+    flows.log("MV · 已启动，开始检测快进键")
+    return skip_mv(session, marker, controls, finish)
 
 
 def play_cost(session, frame, max_cost):

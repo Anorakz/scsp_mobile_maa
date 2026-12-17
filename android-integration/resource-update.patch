@@ -1,0 +1,42 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/home/UpdateSection.kt b/app/src/main/java/com/aliothmoon/maafw/ui/home/UpdateSection.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/home/UpdateSection.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/home/UpdateSection.kt
+@@ -100,6 +100,7 @@
+     update: UpdatePanelState,
+     onSettingsIntent: (SettingsIntent) -> Unit,
+ ) {
++    com.aliothmoon.maafw.prism.ResourceUpdate()
+     val settingsEnabled = !update.downloading
+     var mirrorInfoVisible by remember { mutableStateOf(false) }
+     Row(
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
+@@ -56,6 +56,8 @@
+     private var controller: Pointer? = null
+     private var tasker: Pointer? = null
+ 
++    private var loadedPiRevision: String? = null
++
+     /** 已构建的 resource 对应的路径；变了就重建 */
+     private var loadedResourcePaths: List<String> = emptyList()
+ 
+@@ -369,7 +371,9 @@
+             } ?: return PrepareFailure.of(PrepareFailureCode.DISPLAY_NOT_STARTED, "virtual display not started")
+         }
+ 
+-        if (resource == null || loadedResourcePaths != payload.resourcePaths) {
++        val revision = projectRoot?.let { java.io.File(it, "agent/.resource-version") }
++            ?.takeIf { it.isFile }?.readText()
++        if (resource == null || loadedResourcePaths != payload.resourcePaths || revision != loadedPiRevision) {
+             releaseResource(lib)
+             val res = lib.MaaResourceCreate()
+                 ?: return PrepareFailure.of(PrepareFailureCode.RESOURCE_CREATE, "MaaResourceCreate failed")
+@@ -382,6 +386,7 @@
+                 }
+             }
+             resource = res
++            loadedPiRevision = revision
+             loadedResourcePaths = payload.resourcePaths
+         }
+ 

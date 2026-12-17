@@ -107,8 +107,12 @@ def open_tab(session, names, prerequisites=(MISSION,)):
             # Text contrast varies with the background. Confirm the cyan row
             # away from the label and the notification badge.
             y = selected[1] - relative(session, 0, 0, "lt")[1]
-            blue, green, red = docked(session, frame, "lt")[y-9:y+9, 223:250].mean(axis=(0, 1))
-            return blue - red > 70 and green > 145
+            row = docked(session, frame, "lt")[y-9:y+9]
+            for stripe in (row[:, 255:266], row[:, 223:250]):
+                blue, green, red = stripe.mean(axis=(0, 1))
+                if blue - red > 70 and green > 145:
+                    return True
+            return False
         return True
 
     for _ in range(3):
