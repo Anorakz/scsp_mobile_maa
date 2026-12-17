@@ -37,6 +37,17 @@ class MvTests(unittest.TestCase):
     def test_list_alone_is_not_success(self):
         self.assertEqual(self.simulate([live.SONG_LIST[0]]), (False, []))
 
+    def test_limited_row_requires_event_below_badge(self):
+        frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+        frame[409:431, 222:252] = (120, 48, 240)
+        session = Mock(viewport=None)
+        with patch.object(rewards, "locate", return_value=(80, 420)):
+            self.assertFalse(rewards.limited_badge(session, frame))
+        with patch.object(rewards, "locate", return_value=(80, 510)):
+            self.assertTrue(rewards.limited_badge(session, frame))
+            frame[:] = 0
+            self.assertFalse(rewards.limited_badge(session, frame))
+
     def test_daily_badge(self):
         session = Mock(viewport=None)
         frame = np.zeros((720, 1280, 3), dtype=np.uint8)

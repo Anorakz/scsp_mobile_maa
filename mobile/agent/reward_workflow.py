@@ -96,6 +96,15 @@ def blue_button(session, frame, spec):
     return center if center and is_blue(frame, center) else None
 
 
+def selected_row(session, frame, y):
+    row = docked(session, frame, "lt")[y-9:y+9]
+    for stripe in (row[:, 255:266], row[:, 223:250]):
+        blue, green, red = stripe.mean(axis=(0, 1))
+        if blue - red > 70 and green > 145:
+            return True
+    return False
+
+
 def open_tab(session, names, prerequisites=(MISSION,)):
     active, inactive = names
 
@@ -107,12 +116,7 @@ def open_tab(session, names, prerequisites=(MISSION,)):
             # Text contrast varies with the background. Confirm the cyan row
             # away from the label and the notification badge.
             y = selected[1] - relative(session, 0, 0, "lt")[1]
-            row = docked(session, frame, "lt")[y-9:y+9]
-            for stripe in (row[:, 255:266], row[:, 223:250]):
-                blue, green, red = stripe.mean(axis=(0, 1))
-                if blue - red > 70 and green > 145:
-                    return True
-            return False
+            return selected_row(session, frame, y)
         return True
 
     for _ in range(3):
@@ -129,7 +133,9 @@ def open_tab(session, names, prerequisites=(MISSION,)):
 
 def claim_mission(session, name, anchor):
     def classify(frame):
-        if not locate(session, frame, MISSION) or not locate(session, frame, anchor):
+        if not locate(session, frame, MISSION):
+            return None
+        if not (anchor(frame) if callable(anchor) else locate(session, frame, anchor)):
             return None
         center = blue_button(session, frame, MISSION_ALL)
         if center:
@@ -184,6 +190,28 @@ def collect_gifts(session, marker):
     return False
 
 
+def limited_badge(session, frame):
+    if not locate(session, frame, MISSION):
+        return False
+    event = locate(session, frame, EVENT[1])
+    if not event or event[1] - relative(session, 0, 0, "lt")[1] < 470:
+        return False  # No extra row between main and events.
+    badge = docked(session, frame, "lt")[409:431, 222:252]
+    blue, green, red = badge.transpose(2, 0, 1)
+    return ((red > 205) & (green < 105) & (blue < 165)).sum() >= 130
+
+
+def collect_limited(session):
+    if not limited_badge(session, session.capture()):
+        return True
+    if not limited_badge(session, session.capture()):
+        return False
+    if not session.post_click(*relative(session, 115, 418, "lt")).wait().succeeded:
+        return False
+    # Only the verified free bulk-claim button is allowed on an inserted tab.
+    return claim_mission(session, "限时任务", lambda frame: selected_row(session, frame, 418))
+
+
 def collect_events(session):
     if not open_tab(session, EVENT):
         return False
@@ -229,6 +257,8 @@ def run_rewards(session, marker):
         return False, "SEASON_REWARDS_COLLECTION_UNVERIFIED"
     if not open_tab(session, MAIN) or not claim_mission(session, "主线任务", MAIN[0]):
         return False, "MAIN_MISSION_COLLECTION_UNVERIFIED"
+    if not collect_limited(session):
+        return False, "LIMITED_MISSION_COLLECTION_UNVERIFIED"
     if not collect_events(session):
         return False, "EVENT_MISSION_COLLECTION_UNVERIFIED"
     return (True, "REWARDS_COMPLETE") if return_home(session, marker) else (False, "REWARDS_HOME_UNVERIFIED")
