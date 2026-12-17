@@ -420,9 +420,14 @@ def run_task(context, mode):
     return True, reason
 
 
-def write_result(mode, ok, reason):
+_revision_file = Path(__file__).with_name(".resource-version")
+RESOURCE_REVISION = _revision_file.read_text().strip() if _revision_file.is_file() else "bundled"
+
+
+def write_result(mode, ok, reason, elapsed):
     flows.DEBUG_DIR.mkdir(parents=True, exist_ok=True)
     result = {"task": mode, "ok": ok, "reason": reason, "time": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+    result.update(resource_revision=RESOURCE_REVISION, elapsed_sec=round(elapsed, 2))
     if mode == "produce":
         result.update(
             stop_reason=flows._LAST_PRODUCE_STOP_REASON,
@@ -437,11 +442,12 @@ def write_result(mode, ok, reason):
 class RunScsp(CustomAction):
     def run(self, context, argv):
         mode = None
+        started = time.monotonic()
         try:
             mode = json.loads(argv.custom_action_param)["mode"]
             if mode not in {"login", "title", "explore", "rewards", "exchange", *AUTOMATIC_FLOWS}:
                 raise ValueError(f"Unknown SCSP task: {mode!r}")
-            flows.log(f"开始安卓任务 {mode}")
+            flows.log(f"开始安卓任务 {mode} · 资源 {RESOURCE_REVISION}")
             flows._LAST_PRODUCE_STOP_REASON = ""
             flows._LAST_PRODUCE_ST_READING = ""
             flows._LAST_PRODUCE_DIAG.clear()
@@ -450,8 +456,9 @@ class RunScsp(CustomAction):
             flows.log(traceback.format_exc(), "ERROR")
             ok, result = False, str(exc)
         try:
-            write_result(mode, ok, result)
-            flows.log(f"安卓任务 {mode} 结束 · {result}", "OK" if ok else "WARN")
+            elapsed = time.monotonic() - started
+            write_result(mode, ok, result, elapsed)
+            flows.log(f"安卓任务 {mode} 结束 · {result} · 耗时 {elapsed:.1f}s", "OK" if ok else "WARN")
             if not ok and not context.tasker.stopping:
                 flows.save_probe_frame(AndroidSession(context).capture(), f"{mode}_final")
         except Exception:
