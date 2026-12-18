@@ -12,6 +12,12 @@
 - [MAA-Meow](https://github.com/Aliothmoon/MAA-Meow) 是《明日方舟》的安卓 MAA。
 - [MaaFwApp](https://github.com/Aliothmoon/MaaFwApp/blob/1736e50deef562dc7bc0addf7c232a64897b55ac/INTEGRATION.md) 提供本项目使用的 AndroidNative 控制器、PI V2 界面和 Python Agent 打包方式。
 
+## 安装与开源说明
+
+需要 Android 9 或以上、64 位 ARM 或 x86 系统。请直接下载安装包，资源 ZIP、源码 ZIP、签名证书不能用于安装。v1.0.173 起使用独立发布密钥，支持系统的签名证书 SHA-256 为 `96c80a68b18a3f7d732465bd1d99a839aaba22a2346f09ea30b562d0f05acf4c`。标准安装包通过 Android v3 密钥轮换保留旧版升级路径。请勿卸载旧包以免丢失配置。
+
+本客户端是 [MaaFwApp](https://github.com/Aliothmoon/MaaFwApp/tree/1736e50deef562dc7bc0addf7c232a64897b55ac) 的修改版，按 [AGPL v3](LICENSE) 提供。使用 [MaaFramework v5.15.0](https://github.com/MaaXYZ/MaaFramework/tree/v5.15.0)（LGPL v3），详见[修改及第三方声明](NOTICE.md)、[许可全文](licenses)和[源码与重新链接说明](SOURCE.md)。
+
 ## 独立资源更新
 
 从 v1.0.172 开始，在首页展开「更新」，点击「检查并更新任务资源」。无需手动解压或重装。更新器只接受与当前 APK 版本号匹配、由同一 RSA 证书签名的资源，校验后等待当前队列结束再安装。下一轮任务会重新加载 Python、模板和任务定义。APK 升级后以新安装包内的资源为基础。手动打歌的原生识别、汉化和客户端界面仍通过 APK 更新。
@@ -98,7 +104,7 @@ python tools/build_android.py --sdk D:\Android\Sdk
 
 脚本通过 `pi-profile.yaml` 把资源嵌入 APK，应用包名为 `com.aliothmoon.maafw.scsp`。同一构建版本重打资源后，可以在 MaaFwApp 中重新解包项目资源，具体操作见上游接入文档。
 
-构建时默认从同级的 `scsp_mobile_tr` 工作区读取汉化源码、词库和模型。工作区位于其他目录时，传入 `--translation-source`。安装合并后的 APK 即可使用汉化工具。
+仓库已包含汉化插件的 Java 源码与修改补丁。默认从经 SHA-256 核对的 v1.0.172 APK 提取七个数据文件（词库、模板及模型），不会运行下载包中的代码。本地已有该包时可另存为 `.cache/translation-v172.apk`。如有单独的汉化工程，也可指定 `--translation-source`。
 
 如已安装 Gradle 9.4.1，可用 `--gradle D:\gradle-9.4.1\bin\gradle.bat` 指定本机的 Gradle。
 

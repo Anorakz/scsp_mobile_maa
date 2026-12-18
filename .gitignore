@@ -5,6 +5,9 @@ debug/
 __pycache__/
 
 
+*.p12
+*.dpapi
+*.lineage
 *.keystore
 *.jks
 .env

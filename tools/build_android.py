@@ -9,8 +9,10 @@ import sys
 from pathlib import Path
 
 if __package__:
+    from .sign_release import sign
     from .translation_bundle import stage_translation
 else:
+    from sign_release import sign
     from translation_bundle import stage_translation
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +21,7 @@ UPSTREAM = "https://github.com/Aliothmoon/MaaFwApp.git"
 REVISION = "1736e50deef562dc7bc0addf7c232a64897b55ac"
 MAAFW_TAG = "v5.15.0"
 AGENT_CORE_TAG = "3.13.15-maafw5.15.0"
-VERSION_CODE = 172
+VERSION_CODE = 173
 
 
 def prepare_frontend(translation_source: Path | None = None) -> None:
@@ -111,9 +113,9 @@ def prepare_frontend(translation_source: Path | None = None) -> None:
         raise SystemExit(f"Unexpected Android version code in {convention}")
     if patched != source:
         convention.write_bytes(patched)
-    if translation_source is None:
-        translation_source = Path(os.environ.get("SCSP_TRANSLATION_SOURCE") or ROOT.parent / "scsp_mobile_tr")
-    stage_translation(ANDROID, translation_source.resolve())
+    if translation_source is None and os.environ.get("SCSP_TRANSLATION_SOURCE"):
+        translation_source = Path(os.environ["SCSP_TRANSLATION_SOURCE"])
+    stage_translation(ANDROID, translation_source.resolve() if translation_source else None)
 
 
 def build(sdk: Path, gradle_path: Path | None = None, translation_source: Path | None = None,
@@ -135,17 +137,21 @@ def build(sdk: Path, gradle_path: Path | None = None, translation_source: Path |
     env.update(BUILD_VERSION_NAME=f"1.0.{VERSION_CODE}", ANDROID_HOME=str(sdk), ANDROID_SDK_ROOT=str(sdk), PI_PROFILE=str(ROOT / "pi-profile.yaml"))
     gradle = str(gradle_path.resolve()) if gradle_path else ("gradlew.bat" if sys.platform == "win32" else "./gradlew")
     command = ["cmd.exe", "/d", "/c", gradle] if sys.platform == "win32" and gradle.lower().endswith(".bat") else [gradle]
+    # Gradle produces an unsigned APK. Only the isolated signing step needs the credentials.
+    for secret in ("KEYSTORE_PATH", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD",
+                   "OLD_KEYSTORE_PATH", "OLD_KEY_ALIAS", "OLD_STORE_PASSWORD", "OLD_KEY_PASSWORD"):
+        env.pop(secret, None)
     variant = "release" if release else "debug"
     subprocess.run([*command, f":app:assemble{variant.title()}"], cwd=ANDROID, env=env, check=True)
 
     apk = ANDROID / f"app/build/outputs/apk/{variant}/app-{variant}.apk"
     target = ROOT / "dist" / ("SCSP-MAA.apk" if release else "SCSP-MAA-debug.apk")
     target.parent.mkdir(exist_ok=True)
-    shutil.copyfile(apk, target)
     if release:
-        import zipfile
-        with zipfile.ZipFile(target) as package:
-            (target.parent / "SCSP-MAA-resources.zip").write_bytes(package.read("assets/pi.zip"))
+        unsigned = apk.with_name("app-release-unsigned.apk")
+        sign(unsigned, sdk, target, rotate=bool(os.environ.get("SIGNING_LINEAGE")))
+    else:
+        shutil.copyfile(apk, target)
     return target
 
 

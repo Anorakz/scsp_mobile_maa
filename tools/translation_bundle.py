@@ -57,13 +57,38 @@ def stage_onnx(destination: Path) -> None:
         destination.write_bytes(filtered.getvalue())
 
 
-def stage_translation(frontend: Path, source: Path) -> None:
-    plugin = source / "android"
-    if not (plugin / "src/dev/scsp/subtitles/CaptureService.java").is_file():
-        raise SystemExit(f"SCSP translation sources were not found in {source}. Set --translation-source.")
+ASSET_APK = "https://github.com/Anorakz/scsp_mobile_maa/releases/download/v1.0.172/SCSP-MAA.apk"
+ASSET_HASH = "124e7183af7ccd308bdd126b077c555b2576e7c29b9fbdb85ee1812a5a4732a5"
+
+
+def bundled_data(assets: Path) -> None:
+    # Only read the seven runtime data files. Never execute code from the downloaded APK.
+    cache = INTEGRATION.parent / ".cache/translation-v172.apk"
+    cache.parent.mkdir(exist_ok=True)
+    if not cache.exists():
+        with urllib.request.urlopen(ASSET_APK, timeout=120) as response, cache.with_suffix(".part").open("wb") as out:
+            shutil.copyfileobj(response, out)
+        cache.with_suffix(".part").replace(cache)
+    digest = hashlib.sha256()
+    with cache.open("rb") as package:
+        for block in iter(lambda: package.read(1024 * 1024), b""):
+            digest.update(block)
+    if digest.hexdigest() != ASSET_HASH:
+        cache.unlink()
+        raise ValueError("Unexpected translation data APK digest")
+    with zipfile.ZipFile(cache) as package:
+        for name in (*MODELS, "chapter.json", "corpus_sources.json", "corpus.sqlite3", "templates.json"):
+            with package.open("assets/" + name) as src, (assets / name).open("wb") as dst:
+                shutil.copyfileobj(src, dst)
+
+
+def stage_translation(frontend: Path, source: Path | None = None) -> None:
+    java = source / "android/src" if source else INTEGRATION / "translation-src"
+    if not (java / "dev/scsp/subtitles/CaptureService.java").is_file():
+        raise SystemExit(f"SCSP translation sources were not found in {java}.")
 
     staging = frontend / "app/scsp-translation"
-    shutil.copytree(plugin / "src", staging / "src", dirs_exist_ok=True)
+    shutil.copytree(java, staging / "src", dirs_exist_ok=True)
     subprocess.run([
         "git", "-C", str(frontend), "apply", "--directory=app/scsp-translation",
         str(INTEGRATION / "plugin.patch"),
@@ -71,15 +96,23 @@ def stage_translation(frontend: Path, source: Path) -> None:
     shutil.copytree(INTEGRATION / "src", staging / "kotlin", dirs_exist_ok=True)
     shutil.copytree(INTEGRATION / "res", staging / "res", dirs_exist_ok=True)
     assets = staging / "assets"
-    shutil.copytree(plugin / "assets", assets, dirs_exist_ok=True)
-    for name in MODELS:
-        shutil.copyfile(source / "models" / name, assets / name)
+    assets.mkdir(exist_ok=True)
+    root = INTEGRATION.parent
+    shutil.copytree(root / "licenses", assets / "licenses", dirs_exist_ok=True)
+    shutil.copyfile(root / "LICENSE", assets / "licenses/AGPL-3.0.txt")
+    shutil.copyfile(root / "NOTICE.md", assets / "licenses/NOTICE.md")
+    if source is None:
+        bundled_data(assets)
+    else:
+        shutil.copytree(source / "android/assets", assets, dirs_exist_ok=True)
+        for name in MODELS:
+            shutil.copyfile(source / "models" / name, assets / name)
 
-    pairs = json.loads((source / "localify_pairs.json").read_text(encoding="utf-8"))
-    pairs.update(json.loads((source / "extra_pairs.json").read_text(encoding="utf-8"))["pairs"])
-    slots = re.compile(r"\{\d+(?::[^{}]+)?\}")
-    templates = [(jp, zh) for jp, zh in pairs.items() if slots.search(jp) and zh.strip()]
-    (assets / "templates.json").write_text(json.dumps(templates, ensure_ascii=False), encoding="utf-8")
+        pairs = json.loads((source / "localify_pairs.json").read_text(encoding="utf-8"))
+        pairs.update(json.loads((source / "extra_pairs.json").read_text(encoding="utf-8"))["pairs"])
+        slots = re.compile(r"\{\d+(?::[^{}]+)?\}")
+        templates = [(jp, zh) for jp, zh in pairs.items() if slots.search(jp) and zh.strip()]
+        (assets / "templates.json").write_text(json.dumps(templates, ensure_ascii=False), encoding="utf-8")
     stage_onnx(staging / "onnxruntime.aar")
     (staging / "res/drawable-nodpi/madoka_higuchi.png").unlink(missing_ok=True)
     if not frontend_patch_applied(frontend, "github-chibi.patch") and not frontend_patch_applied(frontend, "prism.patch"):

@@ -5,6 +5,7 @@
   "label": "SCSP MAA",
   "description": "SHINY COLORS Song for Prism 的安卓自动化助手。任务需要 Shizuku 或 Root，日常任务自动适配横屏比例，手动打歌请使用 16:9 横屏。",
   "license": "LICENSE",
+  "contact": "SCSP MAA 修改自 MaaFwApp (AGPL-3.0)，使用 MaaFramework (LGPL-3.0)。[源码、构建与许可证](https://github.com/Anorakz/scsp_mobile_maa) · 非官方项目，无担保。",
   "controller": [
     {
       "name": "Android",
