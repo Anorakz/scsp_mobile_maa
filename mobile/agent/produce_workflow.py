@@ -17,7 +17,9 @@ MENU = ("jp_prod_menu.png", 0.89, [1205, 6, 62, 64])
 MENU_PAGE = ("jp_main_menu_title.png", 0.89, [12, 11, 265, 47])
 MENU_CLOSE = ("jp_main_menu_close.png", 0.90, [1197, 9, 67, 68])
 MENU_CARD = ("jp_prod_card.png", 0.84, [319, 100, 276, 96])
-ENTRY = ("jp_prod_entry.png", 0.87, [750, 290, 184, 63])
+# Event cards change the height and background of the top Produce tile.
+# Keep the search above all other cards and require HUB on the same frame before tapping.
+ENTRY = ("jp_prod_entry.png", 0.80, [735, 244, 246, 120])
 HUB = ("jp_prod_hub_title.png", 0.90, [15, 12, 185, 41])
 HUB_TOPUP = ("jp_prod_hub_topup.png", 0.91, [1158, 16, 40, 38])
 HUB_ST = (1066, 15, 88, 24)

@@ -8,6 +8,12 @@ from game_ui import locate, verified_click
 
 NOTICE = ("jp_popup_notice.png", 0.91, [255, 45, 243, 54])
 NOTICE_CLOSE = ("jp_popup_notice_close.png", 0.94, [520, 582, 240, 90])
+BIRTHDAY = ("jp_popup_birthday.png", 0.84, [340, 16, 930, 197])
+BIRTHDAY_GIFT = ("jp_popup_birthday_gift.png", 0.87, [704, 400, 240, 239])
+DOWNLOAD_TITLE = ("jp_popup_download_title.png", 0.91, [450, 80, 380, 87])
+DOWNLOAD_LAZY = ("jp_popup_download_lazy.png", 0.90, [347, 382, 302, 95])
+DOWNLOAD_SELECTED = ("jp_popup_download_selected.png", 0.87, [313, 413, 62, 58])
+DOWNLOAD_OK = ("jp_popup_download_ok.png", 0.92, [678, 510, 183, 100])
 DAILY = ("jp_popup_daily_title.png", 0.91, [566, 41, 482, 141])
 DAILY_REFRESH = ("jp_popup_daily_refresh.png", 0.87, [1013, 654, 253, 53])
 EVENT_LIVE_HELP = ("jp_popup_event_live_help.png", 0.91, [331, 88, 617, 78])
@@ -48,6 +54,19 @@ def popup_action(session, frame):
         return "领取奖励", locate(session, frame, REWARD_CLOSE)
     if locate(session, frame, EVENT_LIVE_HELP):
         return "活动 Live 玩法说明", locate(session, frame, EVENT_LIVE_HELP_CLOSE)
+    if locate(session, frame, BIRTHDAY_GIFT):
+        banner = locate(session, frame, BIRTHDAY)
+        if banner:
+            # Tapping the gift itself may open an item preview.
+            return "生日登录奖励", banner
+    if locate(session, frame, DOWNLOAD_TITLE):
+        lazy = locate(session, frame, DOWNLOAD_LAZY)
+        ok = locate(session, frame, DOWNLOAD_OK)
+        if lazy and ok:
+            # Never confirm the preselected bulk download. Read back the lower radio first.
+            if locate(session, frame, DOWNLOAD_SELECTED):
+                return "确认按需下载", ok
+            return "选择按需下载", lazy
     if locate(session, frame, DAILY) and locate(session, frame, DAILY_REFRESH):
         # This stamp card has no close button and advances on a tap within the card.
         return "每日签到", (830, 586)

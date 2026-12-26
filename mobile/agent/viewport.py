@@ -11,7 +11,7 @@ DOCKS = {
         claim_mission_main_on claim_mission_main_off claim_mission_event_on claim_mission_event_off
         claim_mission_season_on claim_mission_season_off claim_mission_season_label story_page_title mv_unit song_select_title""",
     "rt": "prod_menu main_menu_close prod_hub_topup",
-    "rb": """home_live_label claim_gift_home claim_mission_home exchange_home prod_idol_ok
+    "rb": """loading_caption home_live_label claim_gift_home claim_mission_home exchange_home prod_idol_ok
         prod_start prod_auto_on prod_cost prod_st_amount10 prod_audition_next prod_finish_next
         prod_done prod_memorial mv_watch mv_start event_live_entry event_medal_gacha popup_daily_refresh""",
     "cb": "prod_episode_prev prod_episode_next prod_episode_lock prod_st10",

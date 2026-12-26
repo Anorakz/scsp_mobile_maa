@@ -31,6 +31,7 @@ GAME_PACKAGE = "com.bandainamcoent.shinycolorsprism"
 TITLE_LOGO = ("jp_title_logo.png", 0.92, [354, 395, 490, 89])
 TITLE_PRISM = ("jp_title_prism.png", 0.94, [472, 478, 408, 47])
 TITLE_BUTTON_CENTER = (640, 587)
+LOADING_CAPTION = ("jp_loading_caption.png", 0.78, [823, 610, 419, 110])
 AUTOMATIC_FLOWS = {
     "mv": platform_workflows.run_mv,
     "play": platform_workflows.run_play,
@@ -200,7 +201,7 @@ def recover_task_entry(session, frame):
     return None
 
 
-def wait_for_entry(session, cfg, marker, *, deadline, mode):
+def wait_for_entry(session, cfg, marker, *, deadline, mode, after_title=False):
     title = flows.build_detection_params(cfg)
     title_roi = title.get("roi")
     params = JTemplateMatch(
@@ -212,7 +213,12 @@ def wait_for_entry(session, cfg, marker, *, deadline, mode):
     loading = cfg["recognition"]["loading_frame"]
     loading_template = cfg["recognition"]["loading_template"]
 
-    deadline = min(deadline, time.monotonic() + cfg["flow"]["title_wait_timeout_ms"] / 1000)
+    # Birthday movies can run past the title-search timeout. Wait for a known page
+    # without clicking through arbitrary story scenes or extending the overall budget.
+    started = time.monotonic()
+    timeout = cfg["flow"]["title_wait_timeout_ms"] / 1000
+    load_deadline = min(deadline, started + max(timeout, cfg["flow"]["in_game_verify_max_sec"]))
+    deadline = load_deadline if after_title else min(deadline, started + timeout)
     last_shape = ()
     dark_since = None
     recovery_clicks = 0
@@ -233,6 +239,12 @@ def wait_for_entry(session, cfg, marker, *, deadline, mode):
                 continue
         dark_since = None
         if frame is not None:
+            if locate(session, frame, LOADING_CAPTION):
+                # The mobile caption stays bottom-right even on wide screens. Bound
+                # the extension to one window, including repeated loading frames.
+                deadline = load_deadline
+                time.sleep(cfg["flow"]["rate_limit_ms"] / 1000)
+                continue
             if not retried_connection and recover_connection(session, frame):
                 retried_connection = True
                 time.sleep(1.0)
@@ -342,7 +354,7 @@ def login(session, cfg, marker, *, mode):
                 return True, verdict
             if verdict in {"LEFT_TITLE", "TIMEOUT"}:
                 flows.log("登录 · 等待签到及加载结束，复查主界面")
-                state, _ = wait_for_entry(session, cfg, marker, deadline=deadline, mode=mode)
+                state, _ = wait_for_entry(session, cfg, marker, deadline=deadline, mode=mode, after_title=True)
                 if state == "HOME":
                     return True, "MARKER"
                 if state in READY_STATES:

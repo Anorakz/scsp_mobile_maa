@@ -37,6 +37,28 @@ class PopupGuardTests(unittest.TestCase):
         self.assertIs(popups.clear_popups(self.session, before, Mock()), before)
         self.session.post_click.assert_not_called()
 
+    def test_birthday_needs_banner_and_gift(self):
+        frame = {popups.BIRTHDAY[0]: (800, 80)}
+        self.assertIsNone(popups.popup_action(self.session, frame))
+        frame[popups.BIRTHDAY_GIFT[0]] = (827, 525)
+        self.assertEqual(popups.clear_popups(self.session, frame, lambda: {}), {})
+        self.session.post_click.assert_called_once_with(800, 80)
+
+    def test_download_requires_title_option_and_readback_before_confirming(self):
+        frame = {popups.DOWNLOAD_OK[0]: (768, 562), popups.DOWNLOAD_LAZY[0]: (478, 426)}
+        self.assertIsNone(popups.popup_action(self.session, frame))
+        frame[popups.DOWNLOAD_TITLE[0]] = (640, 130)
+        selected = {**frame, popups.DOWNLOAD_SELECTED[0]: (345, 442)}
+        frames = iter((selected, {}))
+        self.assertEqual(popups.clear_popups(self.session, frame, lambda: next(frames)), {})
+        self.assertEqual([c.args for c in self.session.post_click.call_args_list], [(478, 426), (768, 562)])
+
+    def test_download_missing_radio_never_confirms_bulk(self):
+        frame = {popups.DOWNLOAD_OK[0]: (768, 562), popups.DOWNLOAD_LAZY[0]: (478, 426),
+                 popups.DOWNLOAD_TITLE[0]: (640, 130)}
+        self.assertEqual(popups.clear_popups(self.session, frame, lambda: {}), {})
+        self.session.post_click.assert_called_once_with(478, 426)
+
     def test_reward_title_without_close_never_clicks(self):
         frame = {popups.REWARD[0]: (640, 64)}
         with self.assertRaisesRegex(RuntimeError, "未能安全关闭"):
