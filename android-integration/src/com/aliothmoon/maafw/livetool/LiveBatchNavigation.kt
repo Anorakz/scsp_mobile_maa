@@ -17,8 +17,12 @@ internal class LiveMenuSample(
     private val centered = values.map { it - mean }.toDoubleArray()
     private val energy = centered.sumOf { it * it }
 
-    fun matches(pixels: IntArray): Boolean {
-        for (dy in -2..2) for (dx in -2..2) {
+    fun matches(pixels: IntArray, offset: Int = 0): Boolean =
+        findOffset(pixels, offset - 2..offset + 2) != null
+
+    fun findOffset(pixels: IntArray, offsets: IntRange): Int? {
+        for (dy in intArrayOf(0, -1, 1, -2, 2)) for (dx in offsets) {
+            if (left + dx < 0 || left + dx + (columns - 1) * spacing >= LiveVision.WIDTH) continue
             var sum = 0.0
             var squares = 0.0
             var product = 0.0
@@ -31,10 +35,16 @@ internal class LiveMenuSample(
                 product += lum * centered[index]
             }
             val variance = squares - sum * sum / centered.size
-            if (variance > 0.0 && product >= threshold * sqrt(energy * variance)) return true
+            if (variance > 0.0 && product >= threshold * sqrt(energy * variance)) return dx
         }
-        return false
+        return null
     }
+}
+
+// The left toolbar follows the display cutout. START and the cost stay right-aligned.
+internal fun teamInset(pixels: IntArray): Int? {
+    if (!LiveBatchLabels.START.matches(pixels)) return null
+    return LiveBatchLabels.TEAM.findOffset(pixels, 0..64)
 }
 
 private fun luminance(pixel: Int): Double =
@@ -84,8 +94,9 @@ internal class LiveBatchNavigation(private val pixels: IntArray) {
                         if (!input.tap(124, 291)) return Step.BLOCKED
                         change(Page.SCAN, now, 1_200)
                     }
-                    shows(labels.TEAM) && shows(labels.START) -> {
-                        if (!input.tap(24, 335)) return Step.BLOCKED
+                    else -> {
+                        val inset = teamInset(pixels) ?: return Step.FINDING
+                        if (!input.tap(24 + inset, 335)) return Step.BLOCKED
                         actionAfter = now + 1_800
                     }
                 }
@@ -133,7 +144,7 @@ internal class LiveBatchNavigation(private val pixels: IntArray) {
                 if (shows(labels.VOCAL_OFFER) && shows(labels.LATER)) {
                     if (!input.tap(255, 325)) return Step.BLOCKED
                     actionAfter = now + 1_100
-                } else if (shows(labels.TEAM) && shows(labels.START) && blueControl(577, 341)) {
+                } else if (blueControl(577, 341) && teamInset(pixels) != null) {
                     if (!hasZeroCost()) {
                         zeroCostFrames = 0
                         if (costPendingSince == 0L) costPendingSince = now

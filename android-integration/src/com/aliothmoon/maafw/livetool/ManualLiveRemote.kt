@@ -220,9 +220,9 @@ internal class ManualLiveRemote {
                             LiveEffectSetup.Result.PREPARING -> status = ManualLiveState.PREPARING
                             LiveEffectSetup.Result.READY -> {
                                 player.master = mode == LiveEntry.MASTER ||
-                                    (event == null && LiveBatchLabels.TEAM_MASTER.matches(pixels))
+                                    (event == null && LiveBatchLabels.TEAM_MASTER.matches(pixels, effectSetup.leftInset))
                                 val masterLevel31 = event == null && player.master &&
-                                    LiveBatchLabels.TEAM_LEVEL_31.matches(pixels)
+                                    LiveBatchLabels.TEAM_LEVEL_31.matches(pixels, effectSetup.leftInset)
                                 vision.followWideHeadTransitions = masterLevel31
                                 player.masterLevel31 = masterLevel31
                                 settingsReady = true

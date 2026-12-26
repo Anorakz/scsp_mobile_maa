@@ -38,8 +38,16 @@ internal class LiveEffectSetup(private val pixels: IntArray, private val checkEf
         return "fps=$frameRate $effects"
     }
 
-    private fun atEntry() = if (cup) LiveEventEntry.isCup(pixels)
-        else anchored(LiveEffectLabels.team) && blueAt(580, 343)
+    var leftInset = 0
+        private set
+    private val center get() = leftInset / 2
+
+    private fun atEntry(): Boolean {
+        if (cup) return LiveEventEntry.isCup(pixels)
+        if (!blueAt(580, 343, 0)) return false
+        leftInset = teamInset(pixels) ?: if (anchored(LiveEffectLabels.team, 0)) 0 else return false
+        return true
+    }
 
     fun update(now: Long, input: Input): Result {
         if (ready) return Result.READY
@@ -57,12 +65,12 @@ internal class LiveEffectSetup(private val pixels: IntArray, private val checkEf
             anchored(LiveEffectLabels.frameRateIncrease) && blueAt(384, 277)
         ) {
             if (frameRateConfirmAttempts++ >= 3) return Result.FRAME_RATE_FAILED
-            input.tap(384, 281)
+            input.tap(center + 384, 281)
             nextAction = now + 850
             return Result.PREPARING
         }
 
-        val inSettings = anchored(LiveEffectLabels.settings) && neutralAt(310, 295)
+        val inSettings = neutralAt(310, 295) && (anchored(LiveEffectLabels.settings) || hasSettingsLayout())
         if (!inSettings) {
             if (!atEntry()) {
                 return if (started == 0L) Result.WAITING else Result.PREPARING
@@ -74,14 +82,14 @@ internal class LiveEffectSetup(private val pixels: IntArray, private val checkEf
             if (openAttempts >= 3) return Result.FAILED
             if (started == 0L) started = now
             openAttempts++
-            input.tap(if (cup) 174 else 74, 336)
+            input.tap(if (cup) 174 else 74 + leftInset, 336)
             nextAction = now + 1_250
             return Result.PREPARING
         }
 
         if (started == 0L) started = now
         if (!blueAt(270, 55)) {
-            input.tap(320, 58)
+            input.tap(center + 320, 58)
             nextAction = now + 650
             return Result.PREPARING
         }
@@ -118,7 +126,7 @@ internal class LiveEffectSetup(private val pixels: IntArray, private val checkEf
                     retries = if (pending == index) retries + 1 else 0
                     if (retries >= 3) return Result.FAILED
                     pending = index
-                    input.tap(if (type == EffectControl.RADIO) 326 else 584, y)
+                    input.tap(center + (if (type == EffectControl.RADIO) 326 else 584), y)
                     nextAction = now + 470
                     return Result.PREPARING
                 }
@@ -133,6 +141,17 @@ internal class LiveEffectSetup(private val pixels: IntArray, private val checkEf
         if (scanningBack) input.swipe(168, 220) else input.swipe(242, 165)
         nextAction = now + 1_020
         return Result.PREPARING
+    }
+
+    // Thin white title strokes may disappear during display mirroring. Only use this
+    // fallback after opening the menu ourselves, with the preview and tabs visible.
+    private fun hasSettingsLayout(): Boolean {
+        if (openAttempts == 0 || !blueAt(145, 31) || !blueAt(460, 31)) return false
+        if (luminanceAt(40, 155) > 90 || luminanceAt(255, 155) > 90) return false
+        if (listOf(150, 270, 397).count { blueAt(it, 58) } != 1) return false
+        return LiveBatchLabels.CLOSE.matches(pixels, center) ||
+            (neutralAt(279, 312) && neutralAt(361, 312) &&
+                (300..340).count { x -> (309..317).any { luminanceAt(x, it) < 145 } } >= 14)
     }
 
     private fun configureFrameRate(now: Long, input: Input): Result {
@@ -153,11 +172,11 @@ internal class LiveEffectSetup(private val pixels: IntArray, private val checkEf
         val normal = (row - 2..row + 2).count { blueAt(406, it) } >= 3
         if (high && !normal) {
             frameRateVerified = true
-            if (!done && input.tap(320, 313)) done = true
+            if (!done && input.tap(center + 320, 313)) done = true
             nextAction = now + 650
         } else {
             if (frameRateAttempts++ >= 3) return Result.FRAME_RATE_FAILED
-            if (normal && !high) input.tap(507, row)
+            if (normal && !high) input.tap(center + 507, row)
             nextAction = now + 700
         }
         return Result.PREPARING
@@ -182,11 +201,18 @@ internal class LiveEffectSetup(private val pixels: IntArray, private val checkEf
         return result
     }
 
-    private fun anchored(caption: Caption): Boolean = (caption.y - 2..caption.y + 2).any { matches(caption, it) >= 0.72 }
+    private fun anchored(caption: Caption, offset: Int = center): Boolean =
+        (caption.y - 2..caption.y + 2).any { matches(caption, it, offset) >= 0.72 }
 
-    private fun matches(caption: Caption, y: Int): Double {
-        val foreground = sample(caption.text, caption.x, y, caption.ink)
-        val background = sample(caption.surroundings, caption.x, y, caption.ink)
+    // Odd insets put the dialog on a half pixel. Check both neighboring raster positions.
+    private fun matches(caption: Caption, y: Int, offset: Int = center): Double {
+        val score = scoreAt(caption, y, offset)
+        return if (offset == center && leftInset % 2 != 0) maxOf(score, scoreAt(caption, y, offset + 1)) else score
+    }
+
+    private fun scoreAt(caption: Caption, y: Int, offset: Int): Double {
+        val foreground = sample(caption.text, caption.x + offset, y, caption.ink)
+        val background = sample(caption.surroundings, caption.x + offset, y, caption.ink)
         return 0.78 * foreground + 0.22 * (1.0 - background)
     }
 
@@ -228,21 +254,21 @@ internal class LiveEffectSetup(private val pixels: IntArray, private val checkEf
         ) ControlState.DISABLED else ControlState.UNKNOWN
     }
 
-    private fun blueAt(x: Int, y: Int): Boolean {
-        val p = pixels[y * LiveVision.WIDTH + x]
+    private fun blueAt(x: Int, y: Int, offset: Int = center): Boolean {
+        val p = pixels[y * LiveVision.WIDTH + x + offset]
         val red = p shr 16 and 255
         return minOf(p and 255, p shr 8 and 255) - red > 50 && (p and 255) > 145
     }
 
     private fun neutralAt(x: Int, y: Int): Boolean {
-        val p = pixels[y * LiveVision.WIDTH + x]
+        val p = pixels[y * LiveVision.WIDTH + x + center]
         val r = p shr 16 and 255
         val g = p shr 8 and 255
         return minOf(r, g, p and 255) > 167 && abs((p and 255) - r) < 27
     }
 
     private fun luminanceAt(x: Int, y: Int): Int {
-        val p = pixels[y * LiveVision.WIDTH + x]
+        val p = pixels[y * LiveVision.WIDTH + x + center]
         return ((p shr 16 and 255) + (p shr 8 and 255) + (p and 255)) / 3
     }
 }

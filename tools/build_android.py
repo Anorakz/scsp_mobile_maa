@@ -21,7 +21,7 @@ UPSTREAM = "https://github.com/Aliothmoon/MaaFwApp.git"
 REVISION = "1736e50deef562dc7bc0addf7c232a64897b55ac"
 MAAFW_TAG = "v5.15.0"
 AGENT_CORE_TAG = "3.13.15-maafw5.15.0"
-VERSION_CODE = 173
+VERSION_CODE = 174
 
 
 def prepare_frontend(translation_source: Path | None = None) -> None:
